@@ -163,6 +163,8 @@ a{color:inherit;text-decoration:none}
 /* Kicker = tippbarer Kurzbericht des letzten Laufs (springt zum Journal) */
 .kick.link{cursor:pointer;transition:color .12s ease}
 .kick.link:hover{color:var(--mut1)}
+.kick.sysk{display:block;margin-top:7px;text-align:left}
+.kick.sysk .attn{margin:0 7px 0 0;vertical-align:0}
 
 .rungroup{margin-top:20px}
 .runhead{display:flex;align-items:center;gap:10px;padding:2px 2px 4px;flex-wrap:wrap}
@@ -315,6 +317,15 @@ a{color:inherit;text-decoration:none}
   transition:color .12s ease,background .12s ease;white-space:nowrap}
 .btn-g:hover{color:var(--ink);background:var(--hover)}
 .btn-g.danger:hover{color:var(--red);background:var(--red-bg)}
+/* Verwerf-Grund (user GO 2026-11-27): ein Tipp auf „Verwerfen" klappt diese Zeile auf, der
+   Tipp auf einen Grund verwirft. Geister-Knöpfe wie überall, der gewählte Zustand sitzt am
+   Verwerfen-Knopf selbst (gleiche Farbe wie sein Hover). */
+.btn-g.danger.on,.btn-act.a3.on{color:var(--red);background:var(--red-bg)}
+.whyask{display:flex;align-items:baseline;gap:10px;padding:0 18px 12px 77px}
+.whyask .l{flex:none;font-size:10.5px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--mut1)}
+.whyask .o{display:flex;flex-wrap:wrap;gap:2px 2px;margin-left:-8px}
+.pcard .whyask{padding:8px 0 0}
+.jwhy{padding:0 6px 10px 46px}
 
 .subhead{display:flex;align-items:center;gap:7px;margin-top:12px;padding:2px}
 /* Prüflisten-Einteilung auch in der Übersicht (user 2026-07-09): kompakte Bereichszeilen */
@@ -811,7 +822,15 @@ a.pmain{min-width:0}
   .tab.on::after{bottom:2px}
   .row{flex-wrap:wrap}
   .rmain{flex-basis:calc(100% - 80px)}
-  .racts{flex-basis:100%;justify-content:flex-start;padding-left:59px}
+  .racts{flex-basis:100%;justify-content:flex-start;padding-left:59px;flex-wrap:wrap}
+  /* Zwei gemessene Überläufe bei 390px (2026-11-27): „Offline" ragte aus der Start-Zeile
+     (rechte Kante 410px), und der lange Liveness-Chip schob die Prüfen-Seite auf 532px.
+     Die Zeile bricht jetzt um; lange Chips dürfen umbrechen (12px Radius sieht einzeilig
+     identisch zur Pille aus). */
+  .whychip{white-space:normal;border-radius:12px}
+  .whyask{padding:0 14px 12px 73px}
+  .pcard .whyask{padding:8px 0 0}
+  .jwhy{padding:0 6px 10px 46px}
   /* Lauf-Journal-Zeilen (user GO 2026-08-02): gleiche Umbruch-Logik wie .row — Titel
      volle Breite, Tag/Chip in Zeile 2, Aktionen darunter bündig unter dem Titel. */
   .jitem{flex-wrap:wrap}
@@ -850,7 +869,7 @@ a.pmain{min-width:0}
 <body>
 <script>
 window.__DOOR_DASH__ = 1;
-window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com", "kununu.com", "glassdoor.com", "glassdoor.de", "monster.de", "monster.com", "facebook.com", "meta.com", "google.com", "builtin.com", "northdata.de", "remoterocketship.com", "jobgether.com", "jobleads.com", "jooble.org", "jobexport.de", "bebee.com"];
+window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com", "kununu.com", "glassdoor.com", "glassdoor.de", "monster.de", "monster.com", "facebook.com", "meta.com", "google.com", "builtin.com", "northdata.de", "remoterocketship.com", "jobgether.com", "jobleads.com", "jooble.org", "jobexport.de", "bebee.com", "get-in-it.de", "get-in-engineering.de", "welcometothejungle.com", "germantechjobs.de", "karriere-suedwestfalen.de", "icims.com", "attanda.com", "elunic.com", "remotive.com"];
 </script>
 
 <!-- demo fallback stripped (door build) -->
@@ -943,6 +962,14 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   }
   var doorMarkVerbs = [];
   function doorHasVerb(v){ return doorMarkVerbs.indexOf(v) >= 0; }
+  /* Lese-Abrufe als POST (user GO 2026-11-27): das Tür-Token reist im Anfrage-Körper
+     statt in der URL — dort stand es in jedem Abruf im Klartext der Adresse. door.gs liest
+     Token und Aktion seit jeher auch aus dem Körper (die Mark-POSTs tun genau das), also
+     ohne Tür-Neuveröffentlichung. String-Körper = text/plain = einfache Anfrage, kein
+     CORS-Preflight (den Apps Script nicht beantworten könnte). */
+  function doorReadOpts(c, action){
+    return { method: "POST", body: JSON.stringify({ token: c.token, action: action }), redirect: "follow" };
+  }
   function loadData(){
     if (DOOR_DASH){
       // Vorschau-Modus: eingebackenes Demo-Bündel statt Netz (nie in Produktion gesetzt)
@@ -956,8 +983,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
                  source: cached ? "cache" : null, doorErr: err, cachedAt: cached && cached.t };
       };
       if (!cfg) return Promise.resolve(fromCache("config"));
-      return fetch(cfg.url + "?token=" + encodeURIComponent(cfg.token) + "&action=data",
-                   { redirect: "follow" })
+      return fetch(cfg.url, doorReadOpts(cfg, "data"))
         .then(function(r){ return r.json(); })
         .then(function(j){
           if (!j || !j.ok) return fromCache(j && j.error === "auth" ? "config" : "net");
@@ -1890,7 +1916,28 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         if (Object.keys(marksDirty).length) pushMarks();   // Push trotzdem versuchen
       });
   }
-  function setMark(id, mark){
+  /* VERWERF-GRUND (user GO 2026-11-27): „Verwerfen" fragt mit EINEM weiteren Tipp nach dem
+     Grund — ohne ihn ist nicht messbar, warum der Fit-Score und die eigene Entscheidung
+     auseinanderlaufen. Der Grund reist als Notiz „Grund: <Label>" über den normalen
+     Aktionskanal (die Tür reicht Notizen seit jeher durch — kein Tür-Umbau);
+     apply_user_actions.py legt ihn strukturiert als userReason am Eintrag ab. Codes und
+     Labels müssen mit REASONS dort übereinstimmen. */
+  var WHY = [["ort","Standort"],["rolle","Rolle"],["anforderungen","Anforderungen"],
+             ["firma","Firma"],["gehalt","Gehalt"],["sonstiges","Sonstiges"]];
+  var whyAsk = null;      // id der Karte, die gerade nach dem Grund fragt (nur im Speicher)
+  function whyLabel(code){
+    for (var i=0;i<WHY.length;i++) if (WHY[i][0]===code) return WHY[i][1];
+    return "";
+  }
+  function whyOn(it){ return whyAsk === it.id ? " on" : ""; }
+  function whyAskHTML(it, cls){
+    if (whyAsk !== it.id) return "";
+    return '<div class="whyask'+(cls ? " "+cls : "")+'"><span class="l">Grund</span><span class="o">'+
+      WHY.map(function(w){
+        return '<button class="btn-g" data-why="'+w[0]+'" data-id="'+esc(it.id)+'">'+w[1]+"</button>";
+      }).join("")+"</span></div>";
+  }
+  function setMark(id, mark, why){
     var cur = state.marks[id];
     var today = new Date().toISOString().slice(0,10);
     if (cur && cur.mark === mark){
@@ -1905,8 +1952,13 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       // Ein Schnappschuss (Titel/Firma/Link) reist als letzte Rückfall-Sicherung
       // mit, falls die Stelle irgendwann ganz aus den Daten fällt (bleibt dann als Zeile).
       if (mark === "merken"){ var itx = itemById(id); if (itx) rec.snap = { t: itx.title||"", c: itx.company||"", u: itx.url||"" }; }
+      if (mark === "verworfen" && whyLabel(why)) rec.why = why;
       state.marks[id] = rec;
-      if (DOOR_VERBS[mark]) doorShip([{ id:id, action:DOOR_VERBS[mark], date:today }]);
+      if (DOOR_VERBS[mark]){
+        var act = { id:id, action:DOOR_VERBS[mark], date:today };
+        if (rec.why) act.note = "Grund: "+whyLabel(rec.why);
+        doorShip([act]);
+      }
       if (DOOR_DASH && SYNC_VERBS[mark]) markDirty(id, false);
     }
     saveMarks(); renderAll();
@@ -2045,9 +2097,79 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     ((state.meta && state.meta.runs) || []).forEach(function(r){ if (r && r.pruefStats) ps = r.pruefStats; });
     return ps;
   }
+  /* SYSTEM-WARNLAMPE (user GO 2026-11-27): Die Läufe speichern seit Langem pro Quelle
+     „ok/Fehler", die Kosten und die Agenten-Ausfälle im Lauf-Eintrag — angezeigt wurde
+     davon nichts (himalayas meldete 20 Läufe in Folge einen Fehler, sichtbar nur im
+     Chat-Bericht). Diese Funktion WERTET NUR AUS, was schon da ist: kein Abruf, keine
+     Tokens, kein neues Element — die Befunde erscheinen in derselben Warnkarte wie die
+     Automatik-Gesundheit und zünden denselben Punkt am Archiv-Reiter. Stille bleibt der
+     Gutzustand. Regeln (bewusst träge, damit ein einzelner Ausrutscher nicht blinkt):
+       - kein voller Lauf seit >= 2 Tagen  -> nur dieser Befund (alles andere wäre Altstand)
+       - Quelle liefert NICHTS seit >= 2 vollen Läufen, oder nur TEILWEISE seit >= 5
+       - letzter voller Lauf > 3x Median der vorigen (und >= 3 Mio. Tokens)
+       - letzter Lauf: KI-Prüfungen ausgefallen / Kriterien fehlten / Modell wich ab
+     „Voller Lauf" = Engine-Lauf mit feedStats (die Suche lief); Express-/Rettungsläufe
+     zählen nicht als Scout-Lauf. Daten ohne feedStats (Altbestand, Demo) = kein Befund. */
+  var FEED_NAMES = { arbeitsagentur:"Bundesagentur", arbeitnow:"arbeitnow", remotive:"remotive",
+                     himalayas:"himalayas", watchlist:"Arbeitgeber-Feeds" };
+  function localDay(){
+    var d = new Date(), z = function(n){ return (n<10?"0":"")+n; };
+    return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate());
+  }
+  function fmtMio(n){ return (Math.round(n/1e5)/10).toFixed(1).replace(".", ",")+" Mio."; }
+  function healthFindings(){
+    var runs = ((state.meta && state.meta.runs) || []).filter(function(r){
+      return r && String(r.engine||"").trim().toLowerCase() === "ai-job-search-v2-deepcheck";
+    });
+    var full = runs.filter(function(r){ return r.feedStats && typeof r.feedStats === "object"; });
+    if (!full.length) return [];
+    var out = [], last = full[full.length-1], today = localDay();
+    var lastDay = dcoDate(last.id), age = Math.floor(dcoDays(lastDay, today));
+    if (age >= 2){
+      out.push({ s: "Seit "+age+" Tagen kein Scout-Lauf",
+        h: "<b>Seit "+age+" Tagen kein Scout-Lauf</b> (zuletzt am "+esc(fmtRun(lastDay).date)+") — der tägliche Lauf steht" });
+      return out;
+    }
+    Object.keys(last.feedStats).forEach(function(name){
+      var streak = 0, partial = false;
+      for (var i = full.length-1; i >= 0; i--){
+        var f = (full[i].feedStats||{})[name];
+        if (!f || f.status !== "error") break;
+        streak++; if ((f.kept||0) > 0) partial = true;
+      }
+      if (streak >= (partial ? 5 : 2)){
+        var why = String((last.feedStats[name]||{}).reason || "");
+        out.push({ s: "Quelle "+esc(FEED_NAMES[name] || name)+" liefert "+(partial ? "nur teilweise" : "nicht"),
+          h: "<b>Quelle "+esc(FEED_NAMES[name] || name)+"</b> liefert seit "+streak+" Läufen "+
+          (partial ? "nur teilweise" : "nichts")+(why ? " ("+esc(why)+")" : "") });
+      }
+    });
+    var t = Number(last.tokensSpent) || 0;
+    var prior = full.slice(0, -1).map(function(r){ return Number(r.tokensSpent) || 0; })
+                    .filter(Boolean).slice(-10).sort(function(a,b){ return a-b; });
+    if (t >= 3e6 && prior.length >= 3){
+      var med = prior[Math.floor(prior.length/2)];
+      if (t > 3*med) out.push({ s: "Letzter Lauf ungewöhnlich teuer",
+        h: "<b>Der letzte Lauf war ungewöhnlich teuer</b>: "+fmtMio(t)+" Tokens, üblich sind etwa "+fmtMio(med) });
+    }
+    var lr = runs[runs.length-1], ls = lr.launchStats || {};
+    if (Math.floor(dcoDays(dcoDate(lr.id), today)) < 2){
+      if ((ls.failed||0) > 0 && (ls.launched||0) > 0)
+        out.push({ s: ls.failed+" KI-Prüfungen ausgefallen",
+          h: "<b>"+ls.failed+" von "+ls.launched+" KI-Prüfungen</b> sind im letzten Lauf ausgefallen" });
+      if (lr.criteriaMissing === true)
+        out.push({ s: "Kriterien-Datei fehlte",
+          h: "<b>Die Kriterien-Datei fehlte</b> im letzten Lauf — es wurde nichts bewertet" });
+      if (((lr.modelCheck||{}).mismatches||0) > 0)
+        out.push({ s: "Modell-Abweichung im letzten Lauf",
+          h: "<b>"+lr.modelCheck.mismatches+" KI-Prüfung"+(lr.modelCheck.mismatches===1?"":"en")+"</b> lief"+(lr.modelCheck.mismatches===1?"":"en")+" im letzten Lauf auf einem anderen Modell als festgelegt" });
+    }
+    return out;
+  }
   function maintenanceAttention(){
     var a = allowlistAttention();
     if (a) return true;
+    if (healthFindings().length) return true;
     var ps = latestPruefStats();
     return !!(ps && ((ps.harvestGap||0) > 0 || (ps.staleFresh||0) > 0));
   }
@@ -2264,7 +2386,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         '<div class="racts">'+
           starHTML(it)+
           '<button class="btn-p" data-mark="bewerben" data-id="'+esc(it.id)+'">Bewerben</button>'+
-          '<button class="btn-g danger" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
+          '<button class="btn-g danger'+whyOn(it)+'" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
           '<button class="btn-g" data-details="'+esc(it.id)+'">Details</button>'+
           // Offline auch auf Treffer-Zeilen (user GO 2026-08-03, die Kelvion-Falsch-LIVE-
           // Lektion): manche Boards beantworten tote Anzeigen mit 200-Redirect auf die
@@ -2275,6 +2397,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
           applogQuickBtnHTML(it)+
         "</div>"+
       "</div>"+
+      whyAskHTML(it)+
       (open ? '<div class="deepwrap">'+deepPanelHTML(it)+"</div>" : "")+
     "</div>";
   }
@@ -2340,7 +2463,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       '<div class="racts">'+
         starHTML(it)+
         '<button class="btn-p" data-mark="bewerben" data-id="'+esc(it.id)+'">Bewerben</button>'+
-        '<button class="btn-g danger" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
+        '<button class="btn-g danger'+whyOn(it)+'" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
         '<button class="btn-g" data-details="'+esc(it.id)+'">Details</button>'+
       "</div>";
     var open = !!state.open[it.id];
@@ -2350,6 +2473,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         mainOpen(it,"jmain")+'<div class="t">'+esc(it.title)+'</div><div class="s">'+esc(it.shortMeta)+"</div>"+mainClose(it)+
         tag+chip+acts+
       "</div>"+
+      whyAskHTML(it, "jwhy")+
       (open ? '<div class="deepwrap">'+deepPanelHTML(it)+"</div>" : "")+
     "</div>";
   }
@@ -2485,6 +2609,13 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         esc(krd.day)+(krd.no ? " · "+esc(krd.no) : "")+" — <b>"+
         (bits.length ? bits.join(" · ") : "nichts Neues")+"</b> ↓</button>";
     }
+    // Stille Hinweiszeile der System-Warnlampe (user GO 2026-11-27 #2): der Punkt am
+    // Archiv-Reiter leuchtet auch für die Allowlist, die Lampe war dort nicht zu erkennen.
+    // Gleiche Kicker-Schrift wie die Zeile darüber, gleicher 7px-Punkt wie am Reiter, nur
+    // solange ein Befund anliegt; der Tipp führt zur Karte im Archiv.
+    var hfS = healthFindings();
+    if (hfS.length) kick += '<button class="kick link sysk" data-nav="archiv" title="Details oben im Archiv">'+
+      '<span class="attn"></span>'+hfS[0].s+(hfS.length > 1 ? " · +"+(hfS.length-1) : "")+" ›</button>";
     var html = '<div class="view">'+kick+
       '<div class="hero">'+
         '<div class="hstat g"><div class="num">'+treffer.length+'</div><div class="lbl">Offene Treffer</div></div>'+
@@ -2663,13 +2794,14 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       '<div class="pacts-row">'+
         starHTML(it)+
         '<button class="btn-act a1" data-mark="bewerben" data-id="'+esc(it.id)+'">Bewerben</button>'+
-        '<button class="btn-act a3" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
+        '<button class="btn-act a3'+whyOn(it)+'" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
         '<button class="btn-g" data-details="'+esc(it.id)+'">Details</button>'+
         '<button class="btn-act aoff" data-mark="offline" data-id="'+esc(it.id)+'">Offline</button>'+
         dcBtn+
         applogQuickBtnHTML(it)+
         (chipTxt ? '<span class="checkchip" style="margin-top:0">Markiert: '+chipTxt+"</span>" : "")+
       "</div>"+
+      whyAskHTML(it)+
       (open ? deepPanelHTML(it)+
         // Zweitaktion nur in der Ausklappe (Karten-Entschlackung 2026-07-10):
         '<div class="pacts-row"><button class="btn-act a2" data-mark="geprueft" data-id="'+esc(it.id)+'">Geprüft — aus der Liste nehmen</button></div>' : "")+
@@ -2785,9 +2917,10 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   function verworfenRowsHTML(){
     return verworfenAll().map(function(it){
       var srv = it.bucket==="verworfen"; // server-side dismissed (already in the DB)
+      var why = whyLabel(srv ? (it.raw||{}).userReason : (state.marks[it.id]||{}).why);
       return '<div class="row vrow">'+
         '<span class="dot6 o"></span>'+
-        mainOpen(it,"rmain")+'<div class="rtitle">'+esc(it.title)+'</div><div class="rmeta">'+esc(it.metaLine)+"</div>"+mainClose(it)+
+        mainOpen(it,"rmain")+'<div class="rtitle">'+esc(it.title)+'</div><div class="rmeta">'+esc(it.metaLine)+(why ? " · Grund: "+esc(why) : "")+"</div>"+mainClose(it)+
         '<div class="rfitn '+fitClass(it.fit)+'">'+it.fit+"</div>"+
         (srv ? '<span class="srvchip" title="Vom Scout übernommen — dauerhaft in der Datenbank">übernommen</span>'
              : '<button class="btn-o" data-mark="verworfen" data-id="'+esc(it.id)+'">Zurückholen</button>')+
@@ -3654,11 +3787,11 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
      doppelt gesendet). */
   function doorStateFetch_(c, timeoutMs){
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var opts = { redirect:"follow" };
+    var opts = doorReadOpts(c, "state");
     var tid = null;
     if (ctrl){ opts.signal = ctrl.signal;
       tid = setTimeout(function(){ try { ctrl.abort(); } catch(e){} }, timeoutMs); }
-    return fetch(c.url+"?token="+encodeURIComponent(c.token)+"&action=state", opts)
+    return fetch(c.url, opts)
       .then(function(r){ if (tid) clearTimeout(tid); return r; },
             function(e){ if (tid) clearTimeout(tid); throw e; });
   }
@@ -4753,7 +4886,14 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     //     Sollwert 0/0 erscheint NICHTS; nur im Fehlerfall steht hier eine Klartext-Karte.
     //     Der amber Punkt am Archiv-Tab (maintenanceAttention) speist sich weiter daraus.
     var ps = latestPruefStats();
-    if (ps && ((ps.harvestGap||0) > 0 || (ps.staleFresh||0) > 0)){
+    var hf = healthFindings();
+    var psBad = !!(ps && ((ps.harvestGap||0) > 0 || (ps.staleFresh||0) > 0));
+    if (hf.length && !psBad){
+      // System-Warnlampe allein (user GO 2026-11-27) — gleiche Karte, gleiche Sprache.
+      html += '<div class="pshwarn" id="syswarn">⚠ <b>Der Scout braucht einen Blick</b>: '+hf.map(function(x){ return x.h; }).join(". Außerdem: ")+"."+
+        '<span class="sub">Die Karte verschwindet von selbst, sobald ein Lauf wieder sauber durchläuft.</span></div>';
+    }
+    if (psBad){
       var psRun = "";
       ((state.meta && state.meta.runs) || []).forEach(function(r){ if (r && r.pruefStats) psRun = r.id || ""; });
       // Frisch-Alter clientseitig nachrechnen und die betroffenen Stellen BENENNEN — die Regel
@@ -4774,6 +4914,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       if (ps.harvestGap) parts.push("<b>"+ps.harvestGap+" Stelle"+(ps.harvestGap===1?"":"n")+"</b> hätte der letzte Lauf laut Regel automatisch tief prüfen müssen, hat er aber übersprungen (Ernte-Lücke)");
       if (ps.staleFresh) parts.push("<b>"+ps.staleFresh+" offene Stelle"+(ps.staleFresh===1?" wird":"n werden")+"</b> vom täglichen Totlink-Check übersehen"+
         (staleNames.length ? ": "+esc(staleNames.slice(0,3).join(" · "))+(staleNames.length>3 ? " …" : "") : ""));
+      hf.forEach(function(x){ parts.push(x.h); });   // System-Warnlampe in derselben Karte
       html += '<div class="pshwarn" title="Ernte-Lücke: LIVE-gestempelte Stellen an spezifischer URL, die der Lauf nicht deep-gecheckt hat — Sollwert 0. Frisch-Alter: Stellen ohne Sweep-Stempel nach 2+ echten Läufen — Sollwert 0. Bei 0/0 erscheint diese Karte gar nicht.">'+
         "⚠ <b>Die Automatik hakt</b> (Stand Lauf "+esc(psRun)+"): "+parts.join(". Außerdem: ")+"."+
         '<span class="sub">Bleibt die Karte nach dem nächsten Lauf stehen, fällt die Automatik dauerhaft aus — dann steht die Ursache im Lauf-Protokoll.</span></div>';
@@ -5066,7 +5207,9 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       if (!verb) return;
       if ((verb==="checked"||verb==="offline") && it.bucket!=="unverif") return;  // unverified-only verbs
       if (it.bucket!=="treffer" && it.bucket!=="unverif") return;
-      out.push({ id: it.id, action: verb, date: m.date || new Date().toISOString().slice(0,10) });
+      var pa = { id: it.id, action: verb, date: m.date || new Date().toISOString().slice(0,10) };
+      if (verb === "dismissed" && whyLabel(m.why)) pa.note = "Grund: "+whyLabel(m.why);
+      out.push(pa);
     });
     // Bewerbungslog status reports (id = "Firma\nRolle" seit 2026-08-13 — die Rolle macht
     // Mehrfach-Bewerbungen bei einer Firma buchbar; log-only verbs, see apply_user_actions.py)
@@ -5250,8 +5393,19 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       }
       return;
     }
+    var wy = e.target.closest("[data-why][data-id]");
+    if (wy){ whyAsk = null; setMark(wy.getAttribute("data-id"), "verworfen", wy.getAttribute("data-why")); return; }
     var mk = e.target.closest("[data-mark][data-id]");
-    if (mk){ setMark(mk.getAttribute("data-id"), mk.getAttribute("data-mark")); return; }
+    if (mk){
+      var mkId = mk.getAttribute("data-id"), mkM = mk.getAttribute("data-mark");
+      // Neues Verwerfen fragt erst nach dem Grund; ein zweiter Tipp auf „Verwerfen" klappt die
+      // Frage wieder zu. Eine bestehende Verworfen-Marke (Zurückholen/Rücknahme) geht direkt.
+      if (mkM === "verworfen" && !(state.marks[mkId] && state.marks[mkId].mark === "verworfen")){
+        whyAsk = (whyAsk === mkId) ? null : mkId; renderAll(); return;
+      }
+      whyAsk = null;
+      setMark(mkId, mkM); return;
+    }
     var lgm = e.target.closest("[data-logmark]");
     if (lgm){ try{ var lp = JSON.parse(lgm.getAttribute("data-logmark"));
       toggleLogmark(lp.key, lp.status, lp.firma, lp.rolle); }catch(err){} return; }
