@@ -261,6 +261,7 @@ a{color:inherit;text-decoration:none}
 .alwwarn{font-size:12.5px;font-weight:500;color:#7a5d00;background:var(--amber-bg);
   border:1px solid var(--amber-line);border-radius:12px;padding:10px 13px;margin:10px 0 14px;line-height:1.5}
 .alwwarn b{font-weight:700}
+.alwwarn .sub{display:block;margin-top:6px;font-size:12px;font-weight:400}
 .alwwarn .hostwrap{margin:8px 0 0}
 .alwwarn .hostchip{background:rgba(255,255,255,.55);border-color:var(--amber-line);color:#7a5d00}
 .alwta{width:100%;box-sizing:border-box;font:11.5px/1.6 var(--mono);color:var(--text2);background:var(--panel);
@@ -5046,10 +5047,70 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var v = hv[host] || {};
     return { v: String(v.v||"").toUpperCase(), note: v.note || "", date: v.date || "" };
   }
+  /* EIN-EINFÜGEN-FREIGABE (user GO 2026-11-27). Der Lauf sammelt in
+     _meta.researchCandidates die EIGENEN Websites von Arbeitgebern, bei deren Stelle nur
+     noch die Branche offen ist (check_allowlist.py --research-candidate). Hier entsteht
+     daraus — rein im Browser — der Plan für die Allowlist-Box:
+       adds    = wartende Kandidaten, die der Spiegel noch nicht deckt und an denen noch
+                 mindestens eine offene Stelle hängt (Zeilen kommen fertig aus dem Record),
+       removes = Spiegel-Einträge, die weg müssen: NEVER-Hosts (außer den Tür-Hosts) und
+                 Kandidaten, die bei der Prüfung nach dem Einfügen durchgefallen sind,
+       target  = die Liste, wie sie sein soll (Spiegel − removes + adds).
+     Beides verschwindet von selbst, sobald der Spiegel-Abgleich des nächsten Laufs die
+     Änderung zeigt. MIRROR_NEVER_EXEMPT ist der Zwilling der gleichnamigen Konstante in
+     check_allowlist.py (dort paritäts-getestet) — die Tür-Hosts dürfen nie in removes. */
+  var MIRROR_NEVER_EXEMPT = ["script.google.com", "script.googleusercontent.com"];
+  function allowlistPlan(){
+    var mirror = window.__ALLOWLIST__ || [], never = window.__NEVERLIST__ || [];
+    var plan = { adds: [], addLines: [], addEntries: 0, removes: [], removeHosts: [],
+                 target: mirror.slice(), stand: "" };
+    // Ohne belastbaren Spiegel KEIN Plan: eine Ersetz-Liste aus einem leeren oder
+    // lückenhaften Spiegel würde die echte Freigabe-Liste löschen.
+    if (mirror.length < 10) return plan;
+    var meta = state.meta || {}, rc = meta.researchCandidates || {}, au = meta.allowlistAudit || {};
+    plan.stand = String(meta.mirrorSynced || "");
+    var open = {};
+    state.items.forEach(function(it){ if (it.bucket==="unverif" && it.url) open[it.url] = 1; });
+    var baseOf = function(e){ e = String(e||"").toLowerCase(); return e.indexOf("*.")===0 ? e.slice(2) : e; };
+    var inMirror = {};
+    mirror.forEach(function(e){ inMirror[String(e||"").toLowerCase()] = 1; });
+    var failed = [];                       // durchgefallene Kandidaten, die noch freigegeben sind
+    Object.keys(rc).sort().forEach(function(h){
+      var c = rc[h] || {}, st = c.state || "pending";
+      if (st==="refused" || (st==="pending" && String((au[h]||{}).v||"").toUpperCase()==="NEIN")){
+        if (allowlistCoveredBy(h, mirror)) failed.push(h);
+        return;
+      }
+      if (st!=="pending" || allowlistCoveredBy(h, never) || allowlistCoveredBy(h, mirror)) return;
+      var n = (c.entries || []).filter(function(u){ return open[u]; }).length;
+      if (!n) return;                      // keine offene Stelle mehr -> nichts freizugeben
+      var lines = (Array.isArray(c.lines) && c.lines.length ? c.lines : [h])
+        .map(function(x){ return String(x||"").toLowerCase(); })
+        .filter(function(x){ return /^[a-z0-9][a-z0-9.-]*$/.test(x) && !inMirror[x] && !allowlistCoveredBy(x, never); });
+      if (!lines.length) return;
+      plan.adds.push({ host: h, company: c.company || h, n: n });
+      plan.addEntries += n;
+      plan.addLines = plan.addLines.concat(lines);
+    });
+    mirror.forEach(function(e){
+      var b = baseOf(e), why = "";
+      if (MIRROR_NEVER_EXEMPT.indexOf(b) >= 0) return;
+      (never || []).forEach(function(nv){ if (!why && allowlistCoveredBy(b, [nv])) why = baseOf(nv); });
+      failed.forEach(function(h){ if (!why && (b===h || b.slice(-(h.length+1))==="."+h)) why = h; });
+      if (!why) return;
+      plan.removes.push(e);
+      if (plan.removeHosts.indexOf(why) < 0) plan.removeHosts.push(why);
+    });
+    plan.target = mirror.filter(function(e){ return plan.removes.indexOf(e) < 0; }).concat(plan.addLines);
+    return plan;
+  }
   function allowlistAttention(){
     var mirror = window.__ALLOWLIST__ || [], never = window.__NEVERLIST__ || [];
     var runs = (state.meta && state.meta.runs) || [];
-    if (!runs.length) return null;
+    var plan = allowlistPlan();
+    var planFp = plan.addLines.concat(plan.removes).sort();
+    if (!runs.length) return planFp.length ? { drift: [], sauber: [], unklar: [], unchecked: [],
+      due: [], checkDue: false, plan: plan, fp: JSON.stringify({ p: planFp }) } : null;
     var seenIn = {};                       // host -> distinct run ids it was blocked in
     runs.forEach(function(r){
       ((r && r.blockedHosts) || []).forEach(function(h){
@@ -5082,10 +5143,19 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var cands = candSet.filter(function(h){
       return !allowlistCoveredBy(h, never) && !allowlistCoveredBy(h, mirror);
     });
+    // Ein SAUBER-Host wird nur angeboten, solange die Freigabe etwas bringt: er blockiert
+    // AKTUELL eine offene Prüflisten-Stelle oder der letzte Lauf mit Meldungen hat ihn als
+    // gesperrt gemeldet (Fix 2026-11-27 — dieselbe EINE Regel wie bei der Prüf-Fälligkeit;
+    // vorher stand ein geprüfter Host für immer als "Zu tun" da, auch wenn alle Stellen
+    // dahinter längst entschieden waren).
+    var subOf = function(b, h){ return b===h || b.slice(-(h.length+1))==="."+h; };
+    var lastBlocked = lastWith ? lastWith.blockedHosts.map(function(x){ return String(x||"").toLowerCase(); }) : [];
     var sauber = [], unklar = [], unchecked = [];
     cands.forEach(function(h){
       var v = verdictOf(h).v;
-      if (v === "SAUBER") sauber.push(h);
+      if (v === "SAUBER"){
+        if (blockingHosts.concat(lastBlocked).some(function(b){ return subOf(b, h); })) sauber.push(h);
+      }
       else if (v === "UNKLAR") unklar.push(h);
       else if (v !== "NEIN") unchecked.push(h);   // NEIN: user declined -> never surfaces again
     });
@@ -5099,13 +5169,13 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var checkDue = due.length > 0;
     // UNKLAR zählt seit 2026-07-11 (user-Regel) als abgelehnt — es löst keine Aufmerksamkeit
     // mehr aus und steckt nicht mehr im Fingerprint.
-    if (!(drift.length || sauber.length || checkDue)) return null;
+    if (!(drift.length || sauber.length || checkDue || planFp.length)) return null;
     // Fingerprint semantics: candidate SETS stay acknowledged while unchanged; drift carries the
     // source run id, so a NEW run still showing drift re-raises the banner after "Erledigt".
     var fp = JSON.stringify({ d: drift.slice().sort(), dr: (drift.length && lastWith) ? lastWith.id : "",
-      s: sauber.slice().sort(), c: (checkDue ? due.slice().sort() : []) });
+      s: sauber.slice().sort(), c: (checkDue ? due.slice().sort() : []), p: planFp });
     return { drift: drift, sauber: sauber.sort(), unklar: unklar.sort(), unchecked: unchecked.sort(),
-      due: due.sort(), checkDue: checkDue, fp: fp };
+      due: due.sort(), checkDue: checkDue, plan: plan, fp: fp };
   }
   /* (Der Übersichts-Allowlist-Banner ist im Redesign 2026-07-10 entfallen — die
      Wartung lebt gebündelt im Archiv; der amber Punkt am Archiv-Tab übernimmt die
@@ -5129,12 +5199,18 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       if (h && !counts[h]) counts[h] = 1;
     });
     var sauber = [], unklar = [], unchecked = [], declined = [], gesperrt = [], drift = [];
+    // Drift = laut Spiegel frei UND im LETZTEN Lauf mit Meldungen trotzdem gesperrt — dieselbe
+    // Definition wie allowlistAttention(). (Fix 2026-11-27: die Box zählte hier jeden Host,
+    // der IRGENDWANN gesperrt war und inzwischen freigegeben ist — der Normalfall jeder
+    // erfolgreichen Freigabe stand so dauerhaft als "Zu tun" da.)
+    var att = allowlistAttention(), driftNow = att ? att.drift : [];
     Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; }).forEach(function(h){
       if (allowlistCoveredBy(h, never)) gesperrt.push(h);
-      else if (allowlistCoveredBy(h, mirror)) drift.push(h);   // laut Spiegel frei, trotzdem BLOCKED
+      else if (allowlistCoveredBy(h, mirror)){ if (driftNow.indexOf(h) >= 0) drift.push(h); }
       else {
         var v = verdictOf(h).v;
-        if (v === "SAUBER") sauber.push(h);
+        // SAUBER: angeboten nur, solange die Freigabe etwas bringt (Regel in allowlistAttention)
+        if (v === "SAUBER"){ if (att && att.sauber.indexOf(h) >= 0) sauber.push(h); }
         else if (v === "UNKLAR") unklar.push(h);
         else if (v === "NEIN") declined.push(h);
         else unchecked.push(h);
@@ -5156,20 +5232,42 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     // UNKLAR = NICHT SAUBER (user-Regel 2026-07-11): was nicht eindeutig SAUBER ist, gilt
     // als abgelehnt — es gibt keine offene "deine Entscheidung"-Frage mehr im Dashboard.
     declined = declined.concat(unklar);
-    var nTodo = (drift.length ? 1 : 0) + (sauber.length ? 1 : 0);
+    // Ein-Einfügen-Freigabe (user GO 2026-11-27): Firmenseiten dazu, Gesperrtes weg. Muss
+    // etwas WEG (oder ist die Liste veraltet), gibt es genau EINE Aufgabe — die ganze Liste
+    // ersetzen; sie enthält dann schon alles Neue, ein zweiter Anfüge-Block wäre eine Falle
+    // (erst anfügen, dann ersetzen = das Angefügte ist wieder fort).
+    var plan = allowlistPlan();
+    var sauberLines = [];
+    sauber.forEach(function(h){ sauberLines.push(h, "*."+h); });
+    var fullList = plan.target.concat(sauberLines);
+    var replace = plan.removes.length > 0 || drift.length > 0;
+    var nTodo = replace ? 1 : ((plan.adds.length ? 1 : 0) + (sauber.length ? 1 : 0));
     var html = '<div class="arun alwbox" id="arc-wartung"><div class="arunhead sect">'+
       '<span class="rdate">Allowlist</span>'+
       '<span class="rid">'+(nTodo ? nTodo+" Aufgabe"+(nTodo===1?"":"n")+" offen" : "nichts zu tun")+'</span>'+
       '<span class="rlabel" title="Egress-blockierte Hosts aus den Läufen. Copy-Block nur für AGB-geprüfte (SAUBER) Hosts — Ungeprüftes wird nie zum Einfügen angeboten (V10). NEVER-Hosts erscheinen nie. Nicht eindeutig SAUBER gilt als abgelehnt (user 2026-07-11).">Gesperrte Hosts aus den Läufen — übernommen wird nur, was eindeutig SAUBER ist.</span>'+
     "</div>"+'<div class="listcard alwcard">';
-    if (drift.length){
-      html += '<div class="alwwarn"><b>Zu tun: Freigabe-Liste neu einsetzen.</b> '+
-        drift.length+' Host'+(drift.length===1?" ist":"s sind")+' laut Spiegel längst frei, '+
-        (drift.length===1?"war":"waren")+' im letzten Lauf aber trotzdem gesperrt — die Liste in der Cloud-Umgebung ist veraltet. Komplettliste kopieren und dort alles ersetzen:'+
-        '<textarea class="alwta" id="alw-full" readonly rows="8">'+esc(mirror.join("\n"))+"</textarea>"+
-        '<button class="btn-o" data-copy="alw-full">Komplettliste kopieren · '+mirror.length+' Einträge</button></div>';
+    if (replace){
+      var nNew = plan.adds.length + sauber.length, nGone = plan.removeHosts.length, what = [];
+      if (plan.adds.length) what.push(plan.adds.length+" Firmenseite"+(plan.adds.length===1?" kommt":"n kommen")+" dazu");
+      if (sauber.length) what.push(sauber.length+" geprüfte"+(sauber.length===1?"r":"")+" Host"+(sauber.length===1?" kommt":"s kommen")+" dazu");
+      if (nGone) what.push(nGone+" gesperrte Seite"+(nGone===1?" fällt":"n fallen")+" weg");
+      var driftTxt = drift.length ? drift.length+" Host"+(drift.length===1?" steht":"s stehen")+" in der Liste, "+(drift.length===1?"war":"waren")+" im letzten Lauf aber trotzdem gesperrt" : "";
+      html += '<div class="alwwarn" id="alw-replace"><b>Zu tun: Freigabe-Liste ersetzen.</b> '+
+        (what.length ? what.join(", ")+"." : "")+(driftTxt ? (what.length ? " Außerdem: " : "")+driftTxt+"." : "")+
+        ' Komplettliste kopieren und in der Cloud-Umgebung die ganze Allowlist damit ersetzen.'+
+        (nNew || nGone ? " Mehr ist nicht zu tun: der nächste Lauf erkennt die Änderung, und dieser Hinweis verschwindet von selbst." : "")+
+        '<textarea class="alwta" id="alw-full" readonly rows="8">'+esc(fullList.join("\n"))+"</textarea>"+
+        '<button class="btn-o" data-copy="alw-full">Komplettliste kopieren · '+fullList.length+' Einträge</button>'+
+        '<span class="sub">'+(plan.stand ? "Stand der Liste: "+esc(fmtRun(plan.stand).date)+". " : "")+
+        "Was du seitdem in der Cloud-Umgebung von Hand geändert hast, ginge beim Ersetzen verloren.</span></div>";
+    } else if (plan.adds.length){
+      html += '<div class="alwsec" id="alw-research-task"><b>Zu tun: '+plan.adds.length+' Firmenseite'+(plan.adds.length===1?"":"n")+' freigeben.</b> Bei '+
+        plan.addEntries+' Stelle'+(plan.addEntries===1?"":"n")+' ist nur noch die Branche offen — nach der Freigabe liest der Scout die Firmenseite und prüft neu. Block kopieren und in der Cloud-Umgebung unten an die Allowlist anfügen. Mehr ist nicht zu tun: der nächste Lauf erkennt die Freigabe, und dieser Block verschwindet von selbst.</div>'+
+        '<textarea class="alwta" id="alw-research" readonly rows="'+Math.min(10, plan.addLines.length)+'">'+esc(plan.addLines.join("\n"))+"</textarea>"+
+        '<button class="btn-o" data-copy="alw-research">Block kopieren · '+plan.addLines.length+' Zeilen</button>';
     }
-    if (sauber.length){
+    if (sauber.length && !replace){
       html += '<div class="alwsec"><b>Zu tun: '+sauber.length+' neue'+(sauber.length===1?"r":"")+' Host'+(sauber.length===1?"":"s")+' freischalten.</b> AGB und Funktion geprüft, Freigabe wirkt — Block kopieren und in der Cloud-Umgebung unten an die Allowlist anfügen:</div>'+
         '<textarea class="alwta" id="alw-new" readonly rows="'+Math.min(10, sauber.length*2)+'">'+esc(newBlock)+"</textarea>"+
         '<button class="btn-o" data-copy="alw-new">NEU-Block kopieren</button>';
@@ -5180,13 +5278,15 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         : "")+"</div>";
     }
     // Nachschlagen — hier wird nie gehandelt, deshalb alles hinter Falten (user GO 2026-07-11).
+    html += hostFold("Firmenseiten zur Freigabe", plan.adds.map(function(a){ return a.host; }), "Die eigene Website je Arbeitgeber — nur dort lässt sich die Branche belegen. Nach dem Einfügen prüft der nächste Lauf jede Seite, bevor er sie liest.");
+    html += hostFold("Fällt weg", plan.removes, "Steht auf der NEVER-Liste oder ist bei der Prüfung nach der Freigabe durchgefallen.");
     html += hostFold("Ungeprüft", unchecked, "Prüft der nächste Lauf automatisch, sobald ein Host eine offene Prüflisten-Stelle blockiert — bis dahin bleiben sie gesperrt.");
     html += hostFold("Abgelehnt", declined, "Dein Entscheid oder nicht eindeutig SAUBER — wird nie wieder vorgeschlagen.");
     html += hostFold("NEVER-Liste", gesperrt, "Grundsätzlich gesperrt (Botwalls, verbotene AGB) — nie aufnehmen.");
-    if (mirror.length && !drift.length){
-      html += '<details class="alwfold"><summary>Komplettliste <span class="c">'+mirror.length+"</span></summary>"+
-        '<div class="alwsec dim">Nur bei Änderungen oder Entfernungen nötig: alles in der Cloud-Umgebung ersetzen.</div>'+
-        '<textarea class="alwta" id="alw-full" readonly rows="8">'+esc(mirror.join("\n"))+"</textarea>"+
+    if (mirror.length && !replace){
+      html += '<details class="alwfold"><summary>Komplettliste <span class="c">'+fullList.length+"</span></summary>"+
+        '<div class="alwsec dim">Nur bei Änderungen oder Entfernungen nötig: alles in der Cloud-Umgebung ersetzen.'+(fullList.length > mirror.length ? " Enthält bereits die offenen Freigaben von oben." : "")+'</div>'+
+        '<textarea class="alwta" id="alw-full" readonly rows="8">'+esc(fullList.join("\n"))+"</textarea>"+
         '<button class="btn-o" data-copy="alw-full">Komplettliste kopieren</button></details>';
     }
     html += "</div></div>";
