@@ -194,6 +194,9 @@ a{color:inherit;text-decoration:none}
 .wsdegchip{color:#7a4b08;background:#fdf1e0;border:1px dashed #ecd0a0}
 /* "Anzeige nicht gelesen" — der Sonnet-Kurzcheck hat OHNE die Anzeige bewertet (user GO 2026-11-10) */
 .adunchip{color:#7a2e0b;background:#fde9df;border:1px dashed #e9b9a3}
+/* Senior-Spur (Paket B, user GO 2026-11-27): Ergebnis der Jahres-Schranke, Zitat im Tooltip */
+.seniorchip{color:#3b3f8f;background:#ecedfb;border:1px solid #c9cbef}
+.seniorchip.fail{color:#8a1f1f;background:#fdeaea;border-color:#eebcbc}
 /* 🏦 Bank-(Mit-)Eigentümer — deutlicher Vermerk (user GO 2026-07-09), nie ein Ausschluss */
 .bankchip{color:#8a1f1f;background:#fdeaea;border:1px solid #eebcbc}
 /* Gegen-Check-Härtung (user GO 2026-07-25): 2. Meinung ausstehend (amber) / widerlegt (rot) */
@@ -754,7 +757,7 @@ a{color:inherit;text-decoration:none}
    (z. B. "Werkstudent" unter Vertragsart), bleibt er als .sub sichtbar. */
 .arclist.bygrund .areason{display:none}
 .arclist.bygrund .areason.sub{display:inline}
-/* Unter Fit-40: der Sektionskopf IST der Grund — 13x "Grund: Fit unter 40 (Opus)" in den
+/* Unter Fit-30 (bis 2026-11-27: Fit-40): der Sektionskopf IST der Grund — 13x "Grund: Fit unter 40 (Opus)" in den
    Zeilen war reine Wiederholung und zwang Fit+Details auf dem Handy in eine dritte Zeile.
    Der Score bleibt als nackte Zahl prominent (er ist hier selbst der Grund). */
 .arclist.nogrund .areason{display:none}
@@ -870,7 +873,7 @@ a.pmain{min-width:0}
 <body>
 <script>
 window.__DOOR_DASH__ = 1;
-window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com", "kununu.com", "glassdoor.com", "glassdoor.de", "monster.de", "monster.com", "facebook.com", "meta.com", "google.com", "builtin.com", "northdata.de", "remoterocketship.com", "jobgether.com", "jobleads.com", "jooble.org", "jobexport.de", "bebee.com", "get-in-it.de", "get-in-engineering.de", "welcometothejungle.com", "germantechjobs.de", "karriere-suedwestfalen.de", "icims.com", "attanda.com", "elunic.com", "remotive.com"];
+window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com", "kununu.com", "glassdoor.com", "glassdoor.de", "monster.de", "monster.com", "facebook.com", "meta.com", "google.com", "builtin.com", "northdata.de", "remoterocketship.com", "jobgether.com", "jobleads.com", "jooble.org", "jobexport.de", "bebee.com", "get-in-it.de", "get-in-engineering.de", "welcometothejungle.com", "germantechjobs.de", "karriere-suedwestfalen.de", "icims.com", "attanda.com", "elunic.com", "remotive.com", "arbeitsagentur.de", "heyjobs.co", "bamboohr.com", "lever.co", "michaelpage.at", "trustedshops.com", "finest-jobs.com", "interamt.de", "weworkremotely.com", "myworkdayjobs.com", "successfactors.com", "successfactors.eu", "digitalxresults.de", "epg.com", "everlastconsulting.de", "jobs.teleclinic.com", "oberland-jobs.de", "onlyfy.jobs", "persy.jobs", "powerprozesse.de", "stellenanzeigen.de", "yourfirm.de", "rlvnt.de", "dm-jobs.de", "jobteaser.com"];
 </script>
 
 <!-- demo fallback stripped (door build) -->
@@ -1034,7 +1037,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     if (s.indexOf("defense")>=0) return "Branche (Defense)";
     if (s.indexOf("sector")>=0 || s.indexOf("finance")>=0 || s.indexOf("insurance")>=0) return "Branche";
     if (s==="excluded-anonymous") return "Anonym (kein Firmenname)";
-    if (s==="excluded-belowfloor") return "Fit unter 40 (Opus)";
+    if (s==="excluded-belowfloor") return "Fit unter 30 (Opus)";
     if (s.indexOf("employer")>=0) return (s.indexOf("anonymous")>=0 ? "Anonym" : "Arbeitgeber");
     if (s.indexOf("role")>=0) return "Rolle";
     if (s.indexOf("duplicate")>=0) return "Dublette";
@@ -1085,6 +1088,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   function stageOf(st){
     var s = String(st||"").toLowerCase();
     if (s.indexOf("excluded-t1-")===0) return "Kurzcheck";
+    if (s.indexOf("excluded-senior-years")===0) return "Jahres-Check";
     if (s.indexOf("excluded-deepcheck")===0) return "Tiefencheck";
     if (/^excluded-(title|seniority|contract|werkstudent|praktikum|freelance|employer|defense|training|industrial)/.test(s)) return "Vorfilter";
     return "";
@@ -1451,6 +1455,11 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         // (Host von hier nicht erreichbar / NEVER-Host) — die Zahl stammt nur aus Titel und
         // Kurzangaben. Feld schreibt der Workflow ("stated" | "never-host"); ohne Feld kein Chip.
         adun: (e.scoredBy === "sonnet-kurzcheck" && e.adUnread) ? String(e.adUnread) : "",
+        // SENIOR-SPUR (Paket B, user GO 2026-11-27): Ergebnis der Jahres-Schranke für
+        // Senior-Titel ({result, years, quote, max}); scu = alter Senior-Drop, zur
+        // Nachprüfung geöffnet (senior_catchup.py), Schranke läuft im nächsten Lauf.
+        sg: (e.seniorGate && typeof e.seniorGate === "object") ? e.seniorGate : null,
+        scu: e.status === "unverified-senior-catchup",
         // Gegen-Check-Härtung (user GO 2026-07-25): cp = Treffer ohne gültige 2. Meinung
         // (Gegen-Check ausgefallen, der nächste Lauf holt nach); cr = strukturierter
         // Rückzugs-Vermerk (2. Meinung widerlegt das Erst-Urteil -> per Hand neu deepchecken).
@@ -2135,6 +2144,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       var streak = 0, partial = false;
       for (var i = full.length-1; i >= 0; i--){
         var f = (full[i].feedStats||{})[name];
+        // only "error" counts — a feed switched off by decision reports "disabled" (BA, remotive)
         if (!f || f.status !== "error") break;
         streak++; if ((f.kept||0) > 0) partial = true;
       }
@@ -2362,6 +2372,25 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       ' title="'+(on?"Gemerkt – liegt im Reiter „Merken“. Tippen zum Entfernen.":"Merken – zur Shortlist im Reiter „Merken“")+'">'+
       (on?"★":"☆")+"</button>";
   }
+  // Senior-Spur (Paket B): EIN Badge mit dem Ergebnis der Jahres-Schranke; das Zitat aus der
+  // Anzeige steht im Tooltip. Ohne Feld kein Badge (nur Senior-Titel ab 2026-11-27 tragen es).
+  function seniorChipHTML(it, base){
+    var g = it.sg, cls = base + " seniorchip", txt = "", tip = "";
+    if (g){
+      var mx = (typeof g.max === "number") ? g.max : 3, q = g.quote ? " — „"+g.quote+"“" : "";
+      if (g.result === "fail"){ cls += " fail"; txt = "Senior · verlangt "+g.years+" Jahre";
+        tip = "Die Anzeige verlangt "+g.years+" Jahre Berufserfahrung (mehr als "+mx+") — deshalb aussortiert"+q; }
+      else if (g.result === "pass" && typeof g.years === "number"){ txt = "Senior · verlangt höchstens "+mx+" Jahre";
+        tip = "Jahres-Schranke bestanden: die Anzeige verlangt "+g.years+" Jahre Berufserfahrung"+q; }
+      else if (g.result === "pass"){ txt = "Senior · keine Jahreszahl";
+        tip = "Die Anzeige nennt keine Jahreszahl für die Berufserfahrung — „Senior“ ist damit kein Ausschluss."; }
+      else { txt = "Senior · Jahre nicht geprüft";
+        tip = "Die Jahres-Schranke konnte die Anzeige nicht lesen"+(g.note ? " ("+g.note+")" : "")+" — bitte selbst nachsehen, wie viele Jahre verlangt werden."; }
+    } else if (it.scu){ txt = "Senior · Nachprüfung läuft";
+      tip = "Früher wegen „Senior“ im Titel aussortiert; der nächste Lauf prüft, ob die Anzeige mehr als 3 Jahre verlangt.";
+    } else return "";
+    return '<span class="'+cls+'" title="'+esc(tip)+'">'+esc(txt)+"</span>";
+  }
   function rowHTML(it){
     var mk = effMark(it);
     var chip = mk && mk!=="verworfen" ? '<span class="markchip">'+esc(MARKLABEL[mk]||mk)+"</span>" : "";
@@ -2376,13 +2405,14 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var cpChip = it.cp ? '<span class="markchip cpchip" title="Die adversariale zweite Opus-Meinung (Gegen-Check) ist in diesem Lauf ausgefallen — der Treffer steht auf dem Erst-Urteil und allen harten Gates; der nächste Lauf holt die 2. Meinung automatisch nach.">Treffer ohne 2. Meinung</span>' : "";
     var crChip = it.cr ? '<span class="markchip crchip" title="'+esc("Nachgeholte 2. Opus-Meinung widerlegt das Erst-Urteil ["+(it.cr.rule||"?")+"]: "+(it.cr.evidence||"ohne Detail")+" — per Hand neu deepchecken (🔍-Knopf auf der Prüfen-Karte).")+'">⚠ War Treffer — 2. Meinung widerlegt</span>' : "";
     var lChip = applogChipHTML(it);
+    var snChip = seniorChipHTML(it, "markchip");
     var open = !!state.open[it.id];
     // Fit fuehrt die Zeile an (user GO 2026-07-11): die Rangzahl ist der Anker, der
     // gruene Status-Punkt war auf der reinen Trefferliste redundant.
     return '<div>'+
       '<div class="row">'+
         '<div class="rfit"><div class="n '+fitClass(it.fit)+'">'+it.fit+'</div><div class="l">Fit</div></div>'+
-        mainOpen(it,"rmain")+'<div class="rtitle-line"><span class="rtitle">'+esc(it.title)+"</span>"+nChip+chip+sChip+auChip+wsChip+bChip+cpChip+crChip+lChip+"</div>"+
+        mainOpen(it,"rmain")+'<div class="rtitle-line"><span class="rtitle">'+esc(it.title)+"</span>"+nChip+chip+sChip+auChip+wsChip+bChip+cpChip+crChip+snChip+lChip+"</div>"+
           '<div class="rmeta">'+esc(it.metaLine)+"</div>"+fbLine(it)+mainClose(it)+
         '<div class="racts">'+
           starHTML(it)+
@@ -2691,6 +2721,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     if (it.sonnet) why = '<span class="whychip sonnetchip" title="Grobe Vorab-Bewertung durch Sonnet (Kurzcheck) — kein Opus-Deep-Check">Bewertung von Sonnet</span>'+why;
     if (it.wsdeg) why = '<span class="whychip wsdegchip" title="Die Tier-2-Recherche lief ohne Websuche (Session-Suchbudget war erschöpft) — der Sektor-Beleg beruht nur auf direkt abrufbaren Quellen. Ein späterer sauberer Opus-Check räumt den Vermerk ab.">Recherche ohne Websuche</span>'+why;
     if (it.bank) why = '<span class="whychip bankchip" title="'+esc((it.raw&&it.raw.ownershipNote)||"")+'">Bank-Eigentümer</span>'+why;
+    why = seniorChipHTML(it, "whychip") + why;
     // Gegen-Check-Härtung (user GO 2026-07-25): der Rückzugs-Vermerk steht dauerhaft VORNE —
     // die Stelle war ein Treffer(-Kandidat), die nachgeholte 2. Opus-Meinung hat das
     // Erst-Urteil widerlegt; der Stichentscheid liegt beim Nutzer (🔍 unten freigeschaltet).
@@ -2980,6 +3011,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var stChip = stage ? '<span class="stagechip" title="'+
       (stage==="Tiefencheck" ? "Volle Opus-Recherche (Anzeige + Firmenwebsite) — belastbares Urteil, Dossier unter Details"
        : stage==="Kurzcheck" ? "Günstige KI-Vorstufe (Sonnet) — hat nur die Anzeige gelesen"
+       : stage==="Jahres-Check" ? "Senior-Titel: eine günstige KI-Vorstufe (Sonnet) hat in der Anzeige nur die verlangten Berufsjahre gelesen"
        : "Deterministischer Wortmuster-Filter — hat nur Titel/Firma gesehen, nie die Anzeige")+
       '">'+stage+"</span>" : "";
     var subCls = (it.grund && it.reason !== it.grund && it.reason !== "Deep-Check-Reject") ? " sub" : "";
@@ -2989,7 +3021,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         mainOpen(it,"rmain")+'<div class="rtitle">'+esc(it.title)+'</div><div class="rmeta">'+esc(it.shortMeta)+"</div>"+mainClose(it)+
         (anon ? '<span class="anonchip" title="Kein Firmenname in der Anzeige — Sektor/Kriterien nie prüfbar. Original-Link über „Details“ erreichbar.">Anonym</span>' : "")+
         '<span class="areason'+subCls+'" title="'+esc(it.raw && it.raw.note ? it.raw.note : "")+'">Grund: <b>'+esc(it.reason)+"</b></span>"+
-        stChip+
+        stChip+seniorChipHTML(it, "markchip")+
         // Fit 0 = nie bewertet (Vorfilter-Drop / Agent-Ausfall) — keine Zahl zeigen,
         // sonst liest es sich wie eine echte Null-Bewertung (user GO 2026-07-11).
         (it.fit > 0 ? '<span class="afit '+fitClass(it.fit)+'">'+it.fit+"</span>" : '<span class="afit"></span>')+
@@ -3733,7 +3765,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   function dcoReason(it){
     var e = it.raw||{}, s = String(e.status||"");
     if (it.bucket === "excluded"){
-      if (s.indexOf("excluded-belowfloor")===0) return "unter der Fit-40-Archivgrenze";
+      if (s.indexOf("excluded-belowfloor")===0) return "unter der Fit-30-Archivgrenze";
       if (s.indexOf("excluded-anonymous")===0) return "anonymer Arbeitgeber — Kriterien nicht prüfbar";
       if (s.indexOf("excluded-employer")===0) return "Arbeitgeber auf deiner Ausschlussliste";
       var note = String(e.note||"").replace(/^\s*\[[^\]]*\]\s*/,"");
@@ -4876,11 +4908,11 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       '<div class="hstat"><div class="num">'+exc.length+'</div><div class="lbl">Aussortiert</div></div>'+
       '<div class="hstat"><div class="num">'+offAll.length+'</div><div class="lbl">Offline</div></div>'+
       '<div class="hstat"><div class="num">'+verw.length+'</div><div class="lbl">Verworfen</div></div>'+
-      (floor.length ? '<div class="hstat"><div class="num">'+floor.length+'</div><div class="lbl">Unter Fit-40</div></div>' : "")+
+      (floor.length ? '<div class="hstat"><div class="num">'+floor.length+'</div><div class="lbl">Unter Fit-30</div></div>' : "")+
     "</div>";
     var NAV = [["arc-wartung","Allowlist",true], ["arc-init","Initiativ",init.length],
                ["arc-verw","Verworfen",verw.length], ["arc-aus","Aussortiert",exc.length],
-               ["arc-floor","Unter Fit-40",floor.length], ["arc-off","Offline",offAll.length]];
+               ["arc-floor","Unter Fit-30",floor.length], ["arc-off","Offline",offAll.length]];
     html += '<div class="arcnav">'+NAV.filter(function(n){ return n[2]; }).map(function(n){
       return '<button data-scrollto="'+n[0]+'">'+n[1]+"</button>"; }).join("")+"</div>";
     // --- Wartung: Automatik-Gesundheit ist eine WARNLAMPE (user GO 2026-07-11) — bei
@@ -4961,13 +4993,13 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       if (searchActive() || state.open[key]) html += '<div class="listcard arclist bygrund">'+groups[r].map(arowHTML).join("")+"</div>";
     });
     html += "</div>";
-    // --- Unter Fit-40: nur 12 Einträge — direkt sichtbar, kein Extra-Tap (user GO 2026-07-11;
+    // --- Unter Fit-30 (Archivgrenze 40 -> 30 am 2026-11-27): nur 12 Einträge — direkt sichtbar, kein Extra-Tap (user GO 2026-07-11;
     //     vorher landete der Sprung-Chip auf einer nackten "Einträge — ausklappen"-Zeile).
     if (floor.length){
       html += '<div class="arun" id="arc-floor"><div class="arunhead sect">'+
-        '<span class="rdate">Unter Fit-40 (Opus-bewertet)</span>'+
+        '<span class="rdate">Unter Fit-30 (Opus-bewertet)</span>'+
         '<span class="rid">'+floor.length+' Stellen · dauerhaft</span>'+
-        '<span class="rlabel" title="Sonnet-Schätzungen archivieren nie — die bleiben in der Prüfliste, bis ein echter Opus-Check lief.">Voll bewertet, Fit unter 40 — mit Dossier nachschlagbar.</span>'+
+        '<span class="rlabel" title="Sonnet-Schätzungen archivieren nie — die bleiben in der Prüfliste, bis ein echter Opus-Check lief.">Voll bewertet, Fit unter 30 — mit Dossier nachschlagbar.</span>'+
       "</div>" + '<div class="listcard arclist nogrund">'+floor.map(arowHTML).join("")+"</div></div>";
     }
     // --- Offline: die jüngsten toten Anzeigen direkt sichtbar, der Rest hinter einem klar
