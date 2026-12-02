@@ -194,6 +194,7 @@ a{color:inherit;text-decoration:none}
 .wsdegchip{color:#7a4b08;background:#fdf1e0;border:1px dashed #ecd0a0}
 /* "Anzeige nicht gelesen" — der Sonnet-Kurzcheck hat OHNE die Anzeige bewertet (user GO 2026-11-10) */
 .adunchip{color:#7a2e0b;background:#fde9df;border:1px dashed #e9b9a3}
+.lschip{color:#1d6b3a;background:#e6f4ea;border:1px solid #b6dcc1}
 /* Senior-Spur (Paket B, user GO 2026-11-27): Ergebnis der Jahres-Schranke, Zitat im Tooltip */
 .seniorchip{color:#3b3f8f;background:#ecedfb;border:1px solid #c9cbef}
 .seniorchip.fail{color:#8a1f1f;background:#fdeaea;border-color:#eebcbc}
@@ -211,6 +212,9 @@ a{color:inherit;text-decoration:none}
 .whychip.floor{color:#7a5d00;background:#fdf3d7;border-color:#ecd9a0}
 .whychip.host{color:#8a4b08;background:#fdeee0;border-color:#eccfa8;font-family:var(--mono)}
 .whychip.sweep{color:#1f5aa8;background:#e8f1fd;border-color:#bcd6f5}
+/* PRÜFEN-PLAN P3: Beitrag des Lesesaals (Live-Beweis / Firmenbeleg) — ruhiges Grün, als Link klickbar */
+.whychip.ls{color:#1d6b3a;background:#e6f4ea;border-color:#b6dcc1}
+a.whychip{text-decoration:none}
 /* Kombi-Overrides: .whychip steht später im Stylesheet und würde die Farben sonst grau schlagen */
 .whychip.sonnetchip{color:#7a5d00;background:#fdf3d7;border-color:#ecd9a0}
 .whychip.adunchip{color:#7a2e0b;background:#fde9df;border-color:#e9b9a3;border-style:dashed}
@@ -745,6 +749,19 @@ a{color:inherit;text-decoration:none}
 .arunhead.sect{padding-bottom:10px;border-bottom-color:var(--b14)}
 .arunhead.sect .rdate{font-size:13px;letter-spacing:.07em;color:var(--text2)}
 .arow{display:flex;align-items:center;gap:12px;padding:9px 2px;border-top:1px solid var(--b05)}
+/* Hinweise (PRÜFEN-PLAN P1b): kompakte Zeilen, leiser als Karten — keine Zahl, kein Kasten */
+.lrows{margin:2px 0 8px}
+.lsub{font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--mut1);margin:10px 2px 2px}
+.lsub .c{font-weight:400;color:var(--mut2)}
+.lrow{padding:9px 2px 8px;border-top:1px solid var(--b05)}
+.lrow .lmain{display:block;min-width:0;text-decoration:none;color:inherit}
+.lrow .rtitle{font-size:13.5px;font-weight:600;color:var(--dim-title);overflow-wrap:anywhere}
+.lrow .rmeta{font-size:12px;color:var(--dim-meta);margin-top:1px;overflow-wrap:anywhere}
+.lrow .lext{font-weight:400;color:var(--mut2)}
+.lfoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin-top:6px}
+.lwhy{flex:1 1 160px;min-width:0;font-size:12px;color:var(--mut1)}
+.lacts{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.prauto{margin:10px 0 2px;color:var(--mut2)}
 .arow .rtitle{font-size:13.5px;font-weight:600;color:var(--dim-title)}
 .arow .rmeta{font-size:12px;color:var(--dim-meta);margin-top:1px}
 .areason{flex:none;font-size:12px;font-weight:500;color:var(--dim-meta);white-space:nowrap}
@@ -1009,10 +1026,13 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   }
 
   /* ---------------- buckets, marks, labels ---------------- */
-  // status -> bucket: treffer | unverif | verworfen(server) | offline | excluded
+  // status -> bucket: treffer | unverif | hinweis | verworfen(server) | offline | excluded
+  // hinweis (PRÜFEN-PLAN P1b, user GO 2026-12-01): unverified-lead = ein Fund, dessen Anzeige
+  // kein Modell gelesen hat — nie eine Prüfen-Karte, nie im Zähler, Start oder Lauf-Feed.
   function bucketOf(status){
     var s = String(status||"").toLowerCase();
     if (s.indexOf("included")===0)   return "treffer";
+    if (s === "unverified-lead")     return "hinweis";
     if (s.indexOf("unverified")===0) return "unverif";
     if (s === "closed-user-dismissed") return "verworfen";
     if (s.indexOf("closed")===0)     return "offline";
@@ -1999,7 +2019,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     if (!state.items.length) return;   // never prune against an unloaded list
     var known = {}; state.items.forEach(function(it){
       // drop marks the DB has caught up with (status changed away from treffer/unverif)
-      if (it.bucket==="treffer" || it.bucket==="unverif") known[it.id] = 1;
+      if (it.bucket==="treffer" || it.bucket==="unverif" || it.bucket==="hinweis") known[it.id] = 1;
     });
     var removed = false;
     Object.keys(state.marks).forEach(function(id){
@@ -2019,7 +2039,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   }
   function withMark(mark){
     return state.items.filter(function(it){
-      return (it.bucket==="treffer"||it.bucket==="unverif") && markOf(it)===mark && !it.appliedSrv;
+      return (it.bucket==="treffer"||it.bucket==="unverif"||it.bucket==="hinweis") && markOf(it)===mark && !it.appliedSrv;
     });
   }
   function beworbenAll(){
@@ -2155,6 +2175,14 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
           (partial ? "nur teilweise" : "nichts")+(why ? " ("+esc(why)+")" : "") });
       }
     });
+    // PRÜFEN-PLAN P1b (user GO 2026-12-01): Kontrollzahlen des letzten vollen Laufs, Soll 0 / 0.
+    var lps = last.pruefStats || {};
+    if ((lps.unreadCards||0) > 0)
+      out.push({ s: lps.unreadCards+" ungelesene Prüfen-Karte"+(lps.unreadCards===1?"":"n"),
+        h: "<b>"+lps.unreadCards+" Prüfen-Karte"+(lps.unreadCards===1?"":"n")+"</b> ohne gelesene Anzeige — die gehören zu den Hinweisen" });
+    if ((lps.deadOpen||0) > 0)
+      out.push({ s: lps.deadOpen+" tote Stelle"+(lps.deadOpen===1?"":"n")+" noch offen",
+        h: "<b>"+lps.deadOpen+" Stelle"+(lps.deadOpen===1?"":"n")+"</b> sind laut letzter Prüfung offline, stehen aber noch offen" });
     var t = Number(last.tokensSpent) || 0;
     var prior = full.slice(0, -1).map(function(r){ return Number(r.tokensSpent) || 0; })
                     .filter(Boolean).slice(-10).sort(function(a,b){ return a-b; });
@@ -2162,6 +2190,22 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       var med = prior[Math.floor(prior.length/2)];
       if (t > 3*med) out.push({ s: "Letzter Lauf ungewöhnlich teuer",
         h: "<b>Der letzte Lauf war ungewöhnlich teuer</b>: "+fmtMio(t)+" Tokens, üblich sind etwa "+fmtMio(med) });
+    }
+    // PRÜFEN-PLAN P3: der Lesesaal-Nachlauf. Erst ab dem ersten Lauf mit lesesaal-Block (vorher
+    // ist er nicht eingeschaltet). Ausgefallen / fehlt seit 2 Läufen / Original-Suche aus.
+    var withLs = full.filter(function(r){ return r.lesesaal && typeof r.lesesaal === "object"; });
+    if (withLs.length){
+      var lsl = last.lesesaal || null, prev = full.length >= 2 ? full[full.length-2].lesesaal : null;
+      if (!lsl && !prev && full.length >= 2)
+        out.push({ s: "Lesesaal-Nachlauf fehlt",
+          h: "<b>Der Lesesaal-Nachlauf fehlt</b> nach den letzten zwei Läufen — Firmenbelege und Originale bleiben liegen" });
+      else if (lsl && lsl.failed)
+        out.push({ s: "Lesesaal ausgefallen",
+          h: "<b>Der Lesesaal ist ausgefallen</b>"+(lsl.reason ? " ("+esc(String(lsl.reason).slice(0,120))+")" : "")+" — nichts geändert, die nächste Nacht versucht es erneut" });
+      var lsm = (state.meta && state.meta.lesesaal) || {};
+      if (lsm.origDisabled)
+        out.push({ s: "Original-Suche abgeschaltet",
+          h: "<b>Die Suche nach Originalanzeigen hat sich am "+esc(fmtDE(String(lsm.origDisabled).slice(0,10)))+" abgeschaltet</b> — in 7 Nächten wurde weniger als ein Viertel gefunden; die Hinweise bleiben" });
     }
     var lr = runs[runs.length-1], ls = lr.launchStats || {};
     if (Math.floor(dcoDays(dcoDate(lr.id), today)) < 2){
@@ -2271,7 +2315,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
   // Karten-Selektor + Textquellen: pro Kartentyp nur Titel-/Meta-Zeilen (nie Knopf-
   // Beschriftungen oder Dossier-Text). Zeilen OHNE solche Felder (z. B. die Achsen-Zeile
   // der Status-Seite) werden nie gefiltert.
-  var SEARCH_ROWS = ".row,.jitem,.pcard,.pfcard,.arow,.mcard,.stq-row,.aps-row";
+  var SEARCH_ROWS = ".row,.jitem,.pcard,.pfcard,.arow,.mcard,.stq-row,.aps-row,.lrow";
   function applySearchFilter(){
     var host = document.getElementById("viewhost"); if (!host) return;
     var line = host.querySelector(".sline"); if (!line) return;   // Portal-Untersichten o. ä.
@@ -2406,13 +2450,19 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var crChip = it.cr ? '<span class="markchip crchip" title="'+esc("Nachgeholte 2. Opus-Meinung widerlegt das Erst-Urteil ["+(it.cr.rule||"?")+"]: "+(it.cr.evidence||"ohne Detail")+" — per Hand neu deepchecken (🔍-Knopf auf der Prüfen-Karte).")+'">⚠ War Treffer — 2. Meinung widerlegt</span>' : "";
     var lChip = applogChipHTML(it);
     var snChip = seniorChipHTML(it, "markchip");
+    // P3: Lesesaal-Beitrag in der Treffer-Zeile (nur Text — die Zeile ist selbst ein Link)
+    var rr = it.raw || {}, lsC = "";
+    if (rr.liveProof && rr.liveProof.via === "lesesaal" && rr.liveProof.status === "LIVE")
+      lsC += '<span class="markchip lschip" title="Die Anzeige war laut dem gleichen Prüfprogramm, im Lesesaal gelaufen, am '+esc(fmtDE(String(rr.liveProof.day||"").slice(0,10)))+' online.">Live-Beweis aus dem Lesesaal</span>';
+    if (rr.lesesaalFacts && rr.lsFactsHost)
+      lsC += '<span class="markchip lschip" title="Branchen und Kunden stammen von der eigenen Website des Arbeitgebers ('+esc(String(rr.lsFactsHost))+'), im Lesesaal gelesen am '+esc(fmtDE(String(rr.lesesaalFacts).slice(0,10)))+'.">Firmenbeleg aus dem Lesesaal</span>';
     var open = !!state.open[it.id];
     // Fit fuehrt die Zeile an (user GO 2026-07-11): die Rangzahl ist der Anker, der
     // gruene Status-Punkt war auf der reinen Trefferliste redundant.
     return '<div>'+
       '<div class="row">'+
         '<div class="rfit"><div class="n '+fitClass(it.fit)+'">'+it.fit+'</div><div class="l">Fit</div></div>'+
-        mainOpen(it,"rmain")+'<div class="rtitle-line"><span class="rtitle">'+esc(it.title)+"</span>"+nChip+chip+sChip+auChip+wsChip+bChip+cpChip+crChip+snChip+lChip+"</div>"+
+        mainOpen(it,"rmain")+'<div class="rtitle-line"><span class="rtitle">'+esc(it.title)+"</span>"+nChip+chip+sChip+auChip+wsChip+bChip+cpChip+crChip+snChip+lsC+lChip+"</div>"+
           '<div class="rmeta">'+esc(it.metaLine)+"</div>"+fbLine(it)+mainClose(it)+
         '<div class="racts">'+
           starHTML(it)+
@@ -2440,11 +2490,12 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
      Seit 2026-08-02 (user GO) trägt jede Zeile die volle Start-Aktionszeile (Stern +
      Bewerben + Verwerfen + Details) über dieselben data-mark/data-details-Handler. */
   function runDigest(rid){
-    var d = { treffer: [], pruef: [], off: 0, exc: 0, user: 0 };
+    var d = { treffer: [], pruef: [], off: 0, exc: 0, user: 0, hinw: 0 };
     state.items.forEach(function(it){
       if (it.run !== rid) return;
       if (it.bucket === "treffer") d.treffer.push(it);
       else if (it.bucket === "unverif") d.pruef.push(it);
+      else if (it.bucket === "hinweis") d.hinw++;   // P1b: nur eine leise Zahl im Feed
       else if (it.bucket === "verworfen") d.user++;
       else if (it.bucket === "offline"){
         if (String(it.status).toLowerCase().indexOf("closed-user") === 0) d.user++; else d.off++;
@@ -2454,7 +2505,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var byFit = function(a,b){ return b.fit - a.fit; };
     d.treffer.sort(byFit); d.pruef.sort(byFit);
     d.rows = d.treffer.length + d.pruef.length;
-    d.any = !!(d.rows || d.off || d.exc || d.user);
+    d.any = !!(d.rows || d.off || d.exc || d.user || d.hinw);
     return d;
   }
   function runChips(d){
@@ -2465,6 +2516,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     if (d.off) rest.push(d.off+" geschlossen");
     if (d.exc) rest.push(d.exc+" aussortiert");
     if (d.user) rest.push(d.user+" von dir erledigt");
+    if (d.hinw) rest.push(d.hinw+" Hinweis"+(d.hinw===1?"":"e"));
     if (rest.length) c.push('<span class="jchip">'+rest.join(" · ")+"</span>");
     return c.join("");
   }
@@ -2702,6 +2754,99 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     return (((applogData()||{}).entries)||[]).filter(function(e){ return e.initiativ; });
   }
 
+  /* PRÜFEN-PLAN P3 (user GO 2026-12-01): was der Lesesaal zu einer Stelle beigetragen hat —
+     ein Live-Beweis (gleiches Liveness-Programm, im Lesesaal gelaufen) und/oder ein Firmenbeleg
+     von der eigenen Website des Arbeitgebers (Link auf die Quelle). Reine Anzeige. */
+  function lsChipsHTML(r){
+    r = r || {};
+    var out = "", lp = r.liveProof || {};
+    if (lp.via === "lesesaal" && lp.status === "LIVE"){
+      var d = String(lp.day||"").slice(0,10);
+      out += '<span class="whychip ls" title="Das gleiche Prüfprogramm wie im Scout hat die Anzeige'+(d ? " am "+esc(fmtDE(d)) : "")+' im Lesesaal geöffnet: sie war online.">Live-Beweis aus dem Lesesaal'+(d ? " · "+esc(fmtDE(d)) : "")+"</span>";
+    }
+    var fh = String(r.lsFactsHost||"").replace(/[^a-z0-9.-]/gi, "");
+    if (r.lesesaalFacts && fh){
+      out += '<a class="whychip ls" target="_blank" rel="noopener noreferrer" href="'+esc("https://"+fh+"/")+'"'+
+        ' title="Branchen, Kunden und Eigentümer wurden am '+esc(fmtDE(String(r.lesesaalFacts).slice(0,10)))+' von der eigenen Website des Arbeitgebers gelesen (nach AGB-Prüfung) — Quelle öffnen">Firmenbeleg aus dem Lesesaal ↗</a>';
+    }
+    return out;
+  }
+  // „Sektor offen" (P3): gelesene Opus-Karte, Fit >= 50, Anzeige live, nur die Branche offen —
+  // genau die Stellen, für die der Lesesaal einen Firmenbeleg holt.
+  function sectorOpenWaiting(it){
+    var r = it.raw || {};
+    return r.scoredBy === "opus-deepcheck" && (it.fit||0) >= 50 && r.sectorConfirmed !== true
+      && r.livenessConfirmed === true && !r.lesesaalFacts && !r.counterRevoked;
+  }
+
+  /* Hinweis-Zeile (PRÜFEN-PLAN P1b): kompakt — Titel, Firma oder „Firma unbekannt", Quelle,
+     Datum, Grund in Klartext, Link. Keine Fit-Zahl, kein Kopierblock, kein „freischalten".
+     Aktionen: Verwerfen (mit Grund-Frage), Offline, 🔍 Opus-Check (nur mit Tür). */
+  var LEAD_REASON_DE = {
+    "host-blocked": "Seite für den Scout gesperrt",
+    "never-host": "nur auf einer Börse, die der Scout nie liest",
+    "bot-wall": "Seite blockt automatisches Lesen",
+    "no-ad-at-url": "unter dem Link keine Anzeige gefunden",
+    "site-error": "Seite war nicht erreichbar",
+    "ad-unread": "Anzeige konnte nicht gelesen werden",
+    "senior-unreadable": "Senior-Stelle, Anzeige nicht lesbar"
+  };
+  function isMailLead(it){
+    var d = (it.raw||{}).discoveredBy || {};
+    return d.lane === "mail" || /^mail-/.test(String(d.src||""));
+  }
+  function leadRowHTML(it){
+    var r = it.raw || {};
+    var co = String(r.company||"").trim();
+    if (!co || /^(unknown|unbekannt|anonym(ous)?|confidential|vertraulich|n\/a|-)?\s*(\(.*\))?\s*$/i.test(co)) co = "Firma unbekannt";
+    var host = hostOfUrl(it.url) || "";
+    var day = String(r.leadSince || r.firstSeen || "").slice(0,10);
+    var why = LEAD_REASON_DE[r.leadReason] || "Anzeige nicht gelesen";
+    if (r.leadReason === "never-host" && host) why = "nur auf "+host+" — der Scout liest dort nie";
+    // P3: was die Original-Suche des Lesesaals ergeben hat (Gründe in Klartext)
+    var os = r.origSearch || {};
+    if (os.result === "host-nein") why = "Firmenseite verbietet das Auslesen";
+    else if ((os.tries||0) >= 2 && os.result !== "found") why = "Original nicht gefunden ("+os.tries+" Versuche)";
+    else if (co === "Firma unbekannt") why += " · ohne Firma keine Suche nach dem Original";
+    var meta = [co]; if (host) meta.push(host); if (day) meta.push(fmtDE(day));
+    var mk = markOf(it);
+    return '<div class="lrow">'+
+      mainOpen(it,"lmain")+'<div class="rtitle">'+esc(it.title)+(it.url ? ' <span class="lext" aria-hidden="true">↗</span>' : "")+"</div>"+
+        '<div class="rmeta">'+esc(meta.join(" · "))+"</div>"+mainClose(it)+
+      '<div class="lfoot"><span class="lwhy">'+esc(why)+"</span>"+
+        '<span class="lacts">'+
+          '<button class="btn-act a3'+whyOn(it)+'" data-mark="verworfen" data-id="'+esc(it.id)+'">Verwerfen</button>'+
+          '<button class="btn-act aoff" data-mark="offline" data-id="'+esc(it.id)+'">Offline</button>'+
+          dcBtnHTML(it)+
+          (mk==="verworfen"||mk==="offline" ? '<span class="checkchip" style="margin-top:0">Markiert</span>' : "")+
+        "</span></div>"+
+      whyAskHTML(it)+
+    "</div>";
+  }
+  function dcBtnHTML(it){
+    var dcBtn = "";
+    if (DOOR_DASH || doorGui()){
+      var rdc = it.raw || {};
+      var dcConsumed = rdc.scoredBy === "opus-deepcheck" && !!rdc.deepcheckRequested
+        && dcScoredOn(rdc) >= dcoDate(rdc.deepcheckRequested);
+      dcBtn = ((rdc.deepcheckRequested && !dcoStale(rdc) && !dcConsumed) || dcBlocks(it.id))
+        ? '<span class="checkchip" style="margin-top:0" title="Anzeigentext übermittelt — der nächste Lauf macht den vollen Opus-Check">Opus-Check angefordert</span>'
+        : (DOOR_DASH
+          ? '<button class="btn-g" data-pdc=\''+esc(JSON.stringify({ id:it.id, company:it.company||"", title:it.title||"", url:it.url||it.id||"" }))+'\' title="Anzeigentext hier einfügen — der nächste Lauf macht den vollen Opus-Deep-Check (Botwall-Stellen)">Opus-Check</button>'
+          : '<a class="btn-g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="'+esc(doorDcUrl(it))+'" title="Anzeigentext in der Tür einfügen — der nächste Lauf macht den vollen Opus-Deep-Check (Botwall-Stellen)">Opus-Check</a>');
+    }
+    return dcBtn;
+  }
+  /* Letzter Live-Beweis (PRÜFEN-PLAN P1b, D3): der jüngste von Maschinen-LIVE (Sweep sagt
+     JETZT live -> heute), „Zuletzt live geprüft" (userLiveSeen), 🔍-Bestellung (du hattest die
+     Anzeige offen), sonst firstSeen. Rückgabe = Tage seitdem. */
+  function noLiveProofDays(it){
+    var r = it.raw || {}, best = String(r.firstSeen||"").slice(0,10);
+    var cand = [String(userLiveSeenOf(it)||"").slice(0,10), String(r.deepcheckRequested||"").slice(0,10)];
+    if (String(r.sweepStatus||"").toUpperCase() === "LIVE") cand.push(localDay());
+    cand.forEach(function(d){ if (d && d > best) best = d; });
+    return best ? daysSinceStamp(best) : 0;
+  }
   function pcardHTML(it){
     var mk = markOf(it);
     var chipTxt = mk==="bewerben" ? "Bewerben" : mk==="geprueft" ? "Geprüft" : mk==="verworfen" ? "Verworfen" : "";
@@ -2801,17 +2946,12 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     // eine Karte ein Opus-Urteil, das JÜNGER/gleich alt wie ihr Bestell-Stempel ist, gilt
     // der Auftrag als erledigt — sonst zeigte jede fertig geprüfte Karte für immer
     // „angefordert“ statt des Knopfs (der Stempel bleibt auf dem Record stehen).
-    var dcBtn = "";
-    if (DOOR_DASH || doorGui()){
-      var rdc = it.raw || {};
-      var dcConsumed = rdc.scoredBy === "opus-deepcheck" && !!rdc.deepcheckRequested
-        && dcScoredOn(rdc) >= dcoDate(rdc.deepcheckRequested);
-      dcBtn = ((rdc.deepcheckRequested && !dcoStale(rdc) && !dcConsumed) || dcBlocks(it.id))
-        ? '<span class="checkchip" style="margin-top:0" title="Anzeigentext übermittelt — der nächste Lauf macht den vollen Opus-Check">Opus-Check angefordert</span>'
-        : (DOOR_DASH
-          ? '<button class="btn-g" data-pdc=\''+esc(JSON.stringify({ id:it.id, company:it.company||"", title:it.title||"", url:it.url||it.id||"" }))+'\' title="Anzeigentext hier einfügen — der nächste Lauf macht den vollen Opus-Deep-Check (Botwall-Stellen)">Opus-Check</button>'
-          : '<a class="btn-g" style="text-decoration:none" target="_blank" rel="noopener noreferrer" href="'+esc(doorDcUrl(it))+'" title="Anzeigentext in der Tür einfügen — der nächste Lauf macht den vollen Opus-Deep-Check (Botwall-Stellen)">Opus-Check</a>');
-    }
+    var dcBtn = dcBtnHTML(it);
+    // PRÜFEN-PLAN P1b (D3): eine gelesene Karte ohne Live-Beweis seit 30 Tagen bekommt einen
+    // sichtbaren Vermerk — sonst nichts (kein Ablauf, kein Archiv).
+    var np = noLiveProofDays(it);
+    if (np >= 30) why += '<span class="whychip host" title="Seit '+np+' Tagen hat weder die Maschine (Sweep) noch dein Blick die Anzeige online gesehen. Die Karte bleibt — vor einer Bewerbung den Link öffnen.">seit 30 Tagen kein Live-Beweis</span>';
+    why += lsChipsHTML(it.raw);
     return '<div class="pcard">'+
       '<div class="pcard-h">'+
       '<div class="pfit"><b class="'+fitClass(it.fit)+'">'+it.fit+"</b><span> / 100</span></div>"+
@@ -2850,20 +2990,40 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var nlCount = items.filter(noProof).length;
     var nlOn = !!state.noLive;
     if (nlOn) items = items.filter(noProof);
-    // Redesign 2026-07-10 (user GO): die 7 Fein-Klassen (sectionOf) speisen jetzt DREI
-    // Handgriff-Gruppen + die Automatik — das Zwei-Haufen-Prinzip bleibt (Gruppen 1-3 = du
-    // bist dran, Gruppe 4 = Maschine), nur die Binnenordnung folgt dem nächsten Handgriff.
+    /* PRÜFEN-PLAN P1b (user GO 2026-12-01) — ersetzt die Zwei-Haufen-Anzeige:
+       Hauptliste = NUR gelesene Karten (Opus-Urteil oder von Sonnet gelesen), neuester Lauf
+       zuerst, im Lauf nach Fit; 10 offen, Rest hinter „weitere N". Eingeklappt darunter:
+       „Ältere offene" (keine Marke, lastChanged >= 14 Tage), „Fit 30–49" (Opus-Karten unter 50)
+       und ganz unten „Hinweise" (Funde, deren Anzeige niemand gelesen hat). Eine Karte ohne
+       Live-Beweis seit 30 Tagen trägt einen Vermerk und rutscht ans Ende — sie läuft nie ab. */
     var byFit = function(a,b){ return b.fit - a.fit; };
-    var GRP = { belegt:"entscheiden", botwall:"nachsehen", ambig:"nachsehen", chronisch:"nachsehen",
-                notfound:"nachsehen", unklar:"freischalten", allowlist:"freischalten",
-                drift:"freischalten", rest:"auto" };
-    var g = { entscheiden:[], nachsehen:[], freischalten:[], auto:[] };
-    items.forEach(function(it){ (g[GRP[sectionOf(it)]] || g.auto).push(it); });
-    Object.keys(g).forEach(function(k){ g[k].sort(byFit); });
-    // Kürzung (user GO 2026-07-11): kurze Gruppentitel, EIN Halbsatz sichtbar, der alte
-    // Volltext wandert als Tooltip auf den Gruppenkopf. "Automatisch" statt "Automatik".
+    var NACH = { botwall:1, ambig:1, chronisch:1, notfound:1 };
+    var nachsehen = items.filter(function(it){ return NACH[sectionOf(it)]; }).sort(byFit);
+    var autoN = items.filter(function(it){ return sectionOf(it)==="rest"; }).length;
+    var runKey = function(rid){
+      var m = /^(\d{4}-\d{2}-\d{2})(?:#(\d+))?/.exec(String(rid||""));
+      return m ? m[1]+"#"+("000"+(m[2]||"1")).slice(-4) : "";
+    };
+    var lowFit = [], older = [], main = [];
+    items.forEach(function(it){
+      if (opusChecked(it.raw||{}) && it.fit < 50){ lowFit.push(it); return; }
+      if (!markOf(it) && daysSinceStamp(it.run) >= 14){ older.push(it); return; }
+      main.push(it);
+    });
+    var byRunFit = function(a,b){
+      var sa = noLiveProofDays(a) >= 30 ? 1 : 0, sb = noLiveProofDays(b) >= 30 ? 1 : 0;
+      if (sa !== sb) return sa - sb;                      // ohne Live-Beweis seit 30 Tagen ans Ende
+      var ra = runKey(a.run), rb = runKey(b.run);
+      if (ra !== rb) return ra < rb ? 1 : -1;             // neuester Lauf zuerst
+      return b.fit - a.fit;
+    };
+    main.sort(byRunFit); older.sort(byRunFit); lowFit.sort(byRunFit);
+    var hinw = visibleIn("hinweis").sort(function(a,b){
+      var da = String((a.raw||{}).leadSince || (a.raw||{}).firstSeen || ""), db = String((b.raw||{}).leadSince || (b.raw||{}).firstSeen || "");
+      return da === db ? 0 : (da < db ? 1 : -1);
+    });
     var html = '<div class="view"><div class="pagehead">Prüfen</div>'+
-      '<div class="pagesub">Oben bist du dran, unten arbeitet die Automatik.</div>';
+      '<div class="pagesub">Neueste zuerst — jede Karte hier ist gelesen. Ungelesene Funde stehen unten als Hinweise.</div>';
     html += searchLineHTML();
     // Prüf-Status-Box (user GO 2026-07-26): bestellt/läuft/fertig für 🔍-/➕-Bestellungen.
     html += dcoBoxHTML();
@@ -2890,7 +3050,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     // nachsehen"-Kandidaten ohne Opus-Urteil; die Tür führt durch die Liste (Einfügen ->
     // Wächter -> Senden -> automatisch weiter). Echter <a>-Link (sandbox-sicher), Cap 80.
     if (DOOR_DASH || doorGui()){
-      var dcbCands = g.nachsehen.filter(function(it){
+      var dcbCands = nachsehen.filter(function(it){
         var r = it.raw || {};
         return r.scoredBy !== "opus-deepcheck" && !(r.deepcheckRequested && !dcoStale(r)) && !dcBlocks(it.id);
       }).slice(0, 80).map(function(it){
@@ -2916,31 +3076,43 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         : '<a class="btn-g" style="text-decoration:none;display:inline-block" target="_blank" rel="noopener noreferrer" href="'+esc(doorGui()+"#newdc=1")+'" title="Eigenen Fund einreichen: URL, Firma, Titel und Anzeigentext — der nächste Lauf macht den vollen Opus-Deep-Check.">➕ Neue Stelle prüfen</a>')+
         '</div>';
     }
-    function sect(key, dotColor, title, subtitle, tip, arr){
-      if (!arr.length) return "";
-      // default OPEN; toggle collapses — bei aktiver Suche immer offen rendern
-      var openS = searchActive() || state.open[key] !== false;
-      var h = '<button class="floorhead" data-sect="'+key+'" title="'+esc(tip||"")+'">'+
-        '<span class="dot7" style="background:'+dotColor+'"></span>'+
-        '<span class="l">'+title+'</span>'+
-        '<span class="c">'+arr.length+"</span>"+
-        '<span class="tgl">'+(openS ? "einklappen" : "ausklappen")+"</span>"+
-      "</button>";
-      if (openS) h += '<div class="pagesub" style="margin-top:2px">'+subtitle+"</div>"+arr.map(pcardHTML).join("");
-      return h;
+    // Hauptliste: die ersten 10 offen, der Rest hinter „weitere N" (Default zu).
+    var moreOpen = searchActive() || !!state.open.__pr_more__;
+    html += main.slice(0, 10).map(pcardHTML).join("");
+    if (main.length > 10)
+      html += moreOpen ? main.slice(10).map(pcardHTML).join("")
+        : '<button class="expbtn" data-asect="__pr_more__">weitere '+(main.length-10)+'</button>';
+    if (autoN)
+      html += '<div class="pagesub prauto">'+autoN+' davon prüft die Automatik noch weiter — nichts zu tun.</div>';
+    // Eingeklappte Bereiche (Default zu, data-asect); bei aktiver Suche offen gerendert.
+    function fold(key, title, tip, body, n){
+      if (!n) return "";
+      var openS = searchActive() || !!state.open[key];
+      return '<button class="floorhead" data-asect="'+key+'" title="'+esc(tip||"")+'">'+
+        '<span class="l">'+title+'</span><span class="c">'+n+"</span>"+
+        '<span class="tgl">'+(openS ? "einklappen" : "ausklappen")+"</span></button>"+
+        (openS ? body() : "");
     }
-    html += sect("__sec_entsch__", "var(--ink)", "Entscheiden",
-      "Voll geprüft — bewerben oder verwerfen; das Badge nennt den Haken.",
-      "Urteil liegt vor: voll geprüft; das Grund-Badge sagt, warum es (noch) kein Treffer ist.", g.entscheiden);
-    html += sect("__sec_nach__", "var(--amber,#9a6410)", "Selbst nachsehen",
-      "Anzeige im Browser öffnen — interessant? Text in den Opus-Check.",
-      "Die Automatik kommt nicht ran (Botwall/Bot-Abwehr). Anzeige im Browser öffnen; interessant? Anzeigentext über den Opus-Check einwerfen. Sonst verwerfen.", g.nachsehen);
-    html += sect("__sec_frei__", "var(--violet,#6d45c0)", "Freischalten",
-      "Freigabe-Zeilen kopieren und in der Cloud-Umgebung einfügen.",
-      "Host-Freigabe nötig: Freigabe-Zeilen an der Karte kopieren und in der Cloud-Umgebung einfügen — danach prüft der Scout diese Stellen selbst.", g.freischalten);
-    html += sect("__sec_auto__", "var(--mut2,#acafae)", "Automatisch",
-      "Löst sich von selbst — nach spätestens 7 Tagen gelöst oder oben einsortiert.",
-      "Nichts zu tun: Erreichbares zieht der nächste Lauf in den Opus-Check, gestörte Seiten werden täglich neu probiert. Nach spätestens 7 Tagen ist alles hier gelöst oder wandert ehrlich nach oben.", g.auto);
+    var secWait = items.filter(sectorOpenWaiting);
+    html += fold("__pr_sec__", "Branche offen — wartet auf den Lesesaal", "Von Opus gelesen, Fit ab 50, Anzeige online — offen ist nur die Branche, weil die Firmenwebsite für den Scout gesperrt ist. Der Lesesaal liest sie nachts; danach prüft Opus die Stelle noch einmal. Nichts zu tun.",
+      function(){ return '<div class="lrows">'+secWait.map(function(it){
+        return '<div class="lrow"><div class="rtitle">'+esc(it.title)+'</div><div class="rmeta">'+esc([it.company||"", "Fit "+it.fit].join(" · "))+"</div></div>";
+      }).join("")+"</div>"; }, secWait.length);
+    html += fold("__pr_old__", "Ältere offene", "Offene Karten ohne Markierung, seit mindestens 14 Tagen unverändert. Sie laufen nicht ab — nur aus dem Weg.",
+      function(){ return older.map(pcardHTML).join(""); }, older.length);
+    html += fold("__pr_low__", "Fit 30–49", "Von Opus voll geprüft, aber unter der Treffer-Schwelle 50 — Grenzfälle für deine Entscheidung.",
+      function(){ return lowFit.map(pcardHTML).join(""); }, lowFit.length);
+    html += fold("__pr_hinw__", "Hinweise — ungelesen, nichts zu tun", "Funde, deren Anzeige kein Modell lesen konnte. Keine Bewertung, keine Karte. Sie gehen nur, wenn sie nachweislich offline sind, gelesen werden oder du sie selbst wegnimmst.",
+      function(){
+        /* Review R3 (2026-12-01): Hinweise aus den eigenen Alert-Mails des Nutzers zuerst, unter
+           eigener Unterzeile; danach der Rest, beide Gruppen neueste zuerst (stabile Sortierung). */
+        var mail = hinw.filter(isMailLead), rest = hinw.filter(function(it){ return !isMailLead(it); });
+        if (!mail.length) return '<div class="lrows">'+rest.map(leadRowHTML).join("")+"</div>";
+        return '<div class="lsub" data-lsub="mail">Aus deinen Alert-Mails <span class="c">'+mail.length+'</span></div>'+
+          '<div class="lrows lmail">'+mail.map(leadRowHTML).join("")+"</div>"+
+          (rest.length ? '<div class="lsub" data-lsub="rest">Weitere Hinweise <span class="c">'+rest.length+'</span></div>'+
+            '<div class="lrows">'+rest.map(leadRowHTML).join("")+"</div>" : "");
+      }, hinw.length);
     html += "</div>";
     return html;
   }
@@ -5315,6 +5487,18 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     html += hostFold("Ungeprüft", unchecked, "Prüft der nächste Lauf automatisch, sobald ein Host eine offene Prüflisten-Stelle blockiert — bis dahin bleiben sie gesperrt.");
     html += hostFold("Abgelehnt", declined, "Dein Entscheid oder nicht eindeutig SAUBER — wird nie wieder vorgeschlagen.");
     html += hostFold("NEVER-Liste", gesperrt, "Grundsätzlich gesperrt (Botwalls, verbotene AGB) — nie aufnehmen.");
+    // PRÜFEN-PLAN P3 (FÜNF-FÄLLE-REGEL Fall 3): Firmenseiten, die der Lesesaal mit einem
+    // unklaren Hinweis gelesen hat — jede mit ihrem Zitat, du kannst widersprechen.
+    var f3 = [], lsa = (state.meta && state.meta.lesesaalAudit) || {};
+    Object.keys(lsa).sort().forEach(function(h){
+      var v = lsa[h] || {};
+      if (v.v === "SAUBER" && /3/.test(String(v.fall||""))) f3.push({ h: h, note: String(v.note||""), date: String(v.date||"") });
+    });
+    if (f3.length)
+      html += '<details class="alwfold"><summary>Firmenseiten mit unklarem Hinweis (Fall 3) <span class="c">'+f3.length+"</span></summary>"+
+        '<div class="alwsec dim">Vom Lesesaal gelesen, weil der Text nichts Eindeutiges verbietet — so sagt es die Fünf-Fälle-Regel. Hier das Zitat je Seite; passt dir eines nicht, sag es, dann bleibt die Seite künftig zu.</div>'+
+        f3.map(function(x){ return '<div class="alwsec"><span class="hostchip">'+esc(x.h)+"</span> "+esc(x.note.slice(0, 300))+
+          (x.date ? ' <span class="dim">('+esc(fmtDE(x.date.slice(0,10)))+")</span>" : "")+"</div>"; }).join("")+"</details>";
     if (mirror.length && !replace){
       html += '<details class="alwfold"><summary>Komplettliste <span class="c">'+fullList.length+"</span></summary>"+
         '<div class="alwsec dim">Nur bei Änderungen oder Entfernungen nötig: alles in der Cloud-Umgebung ersetzen.'+(fullList.length > mirror.length ? " Enthält bereits die offenen Freigaben von oben." : "")+'</div>'+
@@ -5337,8 +5521,9 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       var verb = m.mark==="beworben" ? "applied" : m.mark==="verworfen" ? "dismissed"
                : m.mark==="geprueft" ? "checked" : m.mark==="offline" ? "offline" : null;
       if (!verb) return;
-      if ((verb==="checked"||verb==="offline") && it.bucket!=="unverif") return;  // unverified-only verbs
-      if (it.bucket!=="treffer" && it.bucket!=="unverif") return;
+      var openFam = it.bucket==="unverif" || it.bucket==="hinweis";   // Hinweise sind unverified* (P1b)
+      if ((verb==="checked"||verb==="offline") && !openFam) return;  // unverified-only verbs
+      if (it.bucket!=="treffer" && !openFam) return;
       var pa = { id: it.id, action: verb, date: m.date || new Date().toISOString().slice(0,10) };
       if (verb === "dismissed" && whyLabel(m.why)) pa.note = "Grund: "+whyLabel(m.why);
       out.push(pa);
