@@ -2203,6 +2203,11 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
         out.push({ s: "Lesesaal ausgefallen",
           h: "<b>Der Lesesaal ist ausgefallen</b>"+(lsl.reason ? " ("+esc(String(lsl.reason).slice(0,120))+")" : "")+" — nichts geändert, die nächste Nacht versucht es erneut" });
       var lsm = (state.meta && state.meta.lesesaal) || {};
+      // Fix-Runde 2026-12-02 (L6): eine Nacht mit einzeln verworfenen Teilen ist nur eine Zahl in
+      // der Lesesaal-Zeile; drei solche Nächte in Folge sind ein Befund (Befehlsliste/Prompt prüfen)
+      if ((Number(lsm.consecutivePartial)||0) >= 3)
+        out.push({ s: "Lesesaal verwirft Teile",
+          h: "<b>Der Lesesaal hat "+Number(lsm.consecutivePartial)+" Nächte in Folge einzelne Teile verworfen</b> — die erlaubten Befehle oder die Anleitung brauchen einen Blick; der Rest jeder Nacht wurde übernommen" });
       if (lsm.origDisabled)
         out.push({ s: "Original-Suche abgeschaltet",
           h: "<b>Die Suche nach Originalanzeigen hat sich am "+esc(fmtDE(String(lsm.origDisabled).slice(0,10)))+" abgeschaltet</b> — in 7 Nächten wurde weniger als ein Viertel gefunden; die Hinweise bleiben" });
