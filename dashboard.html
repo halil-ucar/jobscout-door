@@ -2712,7 +2712,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
       else { txt = "Senior · Jahre nicht geprüft";
         tip = "Die Jahres-Schranke konnte die Anzeige nicht lesen"+(g.note ? " ("+g.note+")" : "")+". Vor einer Bewerbung in der Anzeige nachlesen, wie viele Jahre verlangt werden."; }
     } else if (it.scu){ txt = "Senior · Nachprüfung läuft";
-      tip = "Früher wegen „Senior“ im Titel aussortiert; der nächste Lauf prüft, ob die Anzeige mehr als 3 Jahre verlangt.";
+      tip = "Früher wegen „Senior“ im Titel aussortiert; der nächste Lauf prüft, ob die Anzeige 5 oder mehr Jahre verlangt.";
     } else return "";
     return '<span class="'+cls+'" title="'+esc(tip)+'">'+esc(txt)+"</span>";
   }
@@ -3469,7 +3469,7 @@ window.__NEVERLIST__ = ["linkedin.com", "indeed.com", "stepstone.de", "xing.com"
     var stChip = stage ? '<span class="stagechip" title="'+
       (stage==="Tiefencheck" ? "Volle Opus-Recherche (Anzeige + Firmenwebsite) — belastbares Urteil, Dossier unter Details"
        : stage==="Kurzcheck" ? "Günstige KI-Vorstufe (Sonnet) — hat nur die Anzeige gelesen"
-       : stage==="Jahres-Check" ? "Senior-Titel: eine günstige KI-Vorstufe (Sonnet) hat in der Anzeige nur die verlangten Berufsjahre gelesen"
+       : stage==="Jahres-Check" ? "Die Anzeige verlangt zu viele Jahre Berufserfahrung: seit 28.12.2026 sind 5 oder mehr das Aus, bei jeder Stelle (davor: mehr als 3, nur bei Senior-Titeln)"
        : "Deterministischer Wortmuster-Filter — hat nur Titel/Firma gesehen, nie die Anzeige")+
       '">'+stage+"</span>" : "";
     var subCls = (it.grund && it.reason !== it.grund && it.reason !== "Deep-Check-Reject") ? " sub" : "";
